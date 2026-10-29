@@ -1,6 +1,6 @@
 // ISI DUA BARIS INI (Supabase: Project Settings -> API)
-const SUPABASE_URL = 'https://GANTI.supabase.co';
-const SUPABASE_KEY = 'GANTI_DENGAN_ANON_KEY'; // pakai anon/publishable key, BUKAN service_role
+const SUPABASE_URL = 'https://buhsxoygdzwhjaakrflb.supabase.co/rest/v1/';
+const SUPABASE_KEY = 'sb_publishable__iDqyEypNMhENxsPYw1Drw_Zwp_SVYB'; // pakai anon/publishable key, BUKAN service_role
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
