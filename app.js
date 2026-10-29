@@ -11,7 +11,7 @@ const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Lainnya'],
   income: ['Gaji', 'Bonus', 'Lainnya']
 };
-let all = [], rows = [], budgets = [], invs = [], editId = null, subscribed = false, chart, trend;
+let all = [], rows = [], budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
 
 const t0 = new Date();
 $('month').value = `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}`;
@@ -56,15 +56,16 @@ async function load() {
   const [y, m] = $('month').value.split('-').map(Number);
   const end = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
   const from = new Date(Date.UTC(y, m - 6, 1)).toISOString().slice(0, 10);
-  const [t, b, i] = await Promise.all([
+  const [t, b, i, s] = await Promise.all([
     sb.from('transactions').select('*').gte('occurred_on', from).lt('occurred_on', end)
       .order('occurred_on', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('budgets').select('*'),
-    sb.from('investments').select('*').order('ticker')
+    sb.from('investments').select('*').order('name'),
+    sb.from('settings').select('*')
   ]);
-  const err = t.error || b.error || i.error;
-  if (err) { alert('Gagal memuat: ' + err.message + '\n(Sudah menjalankan setup2.sql?)'); return; }
-  all = t.data; budgets = b.data; invs = i.data;
+  const err = t.error || b.error || i.error || s.error;
+  if (err) { alert('Gagal memuat: ' + err.message + '\n(Sudah menjalankan setup2.sql dan setup3.sql?)'); return; }
+  all = t.data; budgets = b.data; invs = i.data; usd = s.data.find(x => x.key === 'usd_idr')?.value || 16000;
   rows = all.filter(r => r.occurred_on.slice(0, 7) === $('month').value);
   renderTx(); renderTrend(); renderBudget(); renderInv();
 }
@@ -145,38 +146,109 @@ $('budList').onchange = async e => {
   if (error) alert(error.message); else load();
 };
 
+const AT = {
+  saham_id: { label: 'Saham Indonesia', name: 'Kode saham (mis. BBCA)', qty: 'Jumlah lot (1 lot = 100 lembar)', avg: 'Harga beli rata-rata per lembar (Rp)', last: 'Harga sekarang per lembar (Rp)', cur: 'IDR', mult: 100 },
+  saham_us: { label: 'Saham USA', name: 'Kode saham (mis. AAPL)', qty: 'Jumlah lembar (boleh desimal)', avg: 'Harga beli rata-rata per lembar (US$)', last: 'Harga sekarang per lembar (US$)', cur: 'USD' },
+  emas: { label: 'Emas', name: 'Jenis (mis. Antam, Digital)', qty: 'Berat (gram)', avg: 'Harga beli per gram (Rp)', last: 'Harga sekarang per gram (Rp)', cur: 'IDR' },
+  bitcoin: { label: 'Bitcoin / Kripto', name: 'Koin (mis. BTC)', qty: 'Jumlah koin (boleh desimal)', avg: 'Harga beli rata-rata per koin', last: 'Harga sekarang per koin', cur: 'ask' },
+  forex: { label: 'Forex / Valas', name: 'Mata uang (mis. USD, SGD)', qty: 'Jumlah mata uang', avg: 'Kurs beli (Rp per 1 unit)', last: 'Kurs sekarang (Rp per 1 unit)', cur: 'IDR' },
+  deposito: { label: 'Deposito', name: 'Nama bank', qty: 'Nominal pokok (Rp)', avg: 'Bunga per tahun (%)', last: '', cur: 'IDR' }
+};
+const fx = i => i.currency === 'USD' ? usd : 1;
+const fmt = (n, c) => c === 'USD' ? 'US$ ' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : rp(n);
+const num = n => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 8 });
+
+function calc(i) {
+  if (i.asset_type === 'deposito') {
+    const s = new Date(i.start_date), e = new Date(i.maturity_date), n = new Date(), end = n < e ? n : e;
+    const days = Math.max(0, (end - s) / 864e5);
+    return { cost: i.avg_price, val: i.avg_price + i.avg_price * i.rate / 100 * days / 365 * (1 - (i.tax_pct || 0) / 100) };
+  }
+  return { cost: i.quantity * i.avg_price * fx(i), val: i.quantity * i.last_price * fx(i) };
+}
+
+function invRow(i) {
+  const c = calc(i), p = c.val - c.cost, pc = c.cost ? p / c.cost * 100 : 0, dep = i.asset_type === 'deposito';
+  let det;
+  if (dep) {
+    const left = Math.ceil((new Date(i.maturity_date) - new Date()) / 864e5);
+    det = `${rp(i.avg_price)} · bunga ${i.rate}%/thn · jatuh tempo ${i.maturity_date} (${left > 0 ? left + ' hari lagi' : 'sudah jatuh tempo'})`;
+  } else {
+    const q = i.asset_type === 'saham_id' ? num(i.quantity / 100) + ' lot' : num(i.quantity) + (i.asset_type === 'emas' ? ' gram' : '');
+    det = `${q} · beli ${fmt(i.avg_price, i.currency)} · kini ${fmt(i.last_price, i.currency)}`;
+  }
+  return `<li><div><b>${esc(i.name)}</b><small>${det}</small></div>
+    <div><b>${rp(c.val)}</b><br><span class="${p >= 0 ? 'in' : 'out'}">${rp(p)} (${pc.toFixed(1)}%)</span>
+    <span class="acts">${dep ? '' : `<button data-act="px" data-id="${i.id}">Harga</button><button data-act="ed" data-id="${i.id}">Ubah</button>`}<button data-act="del" data-id="${i.id}">×</button></span></div></li>`;
+}
+
 function renderInv() {
-  const cost = invs.reduce((s, i) => s + i.shares * i.avg_price, 0), val = invs.reduce((s, i) => s + i.shares * i.last_price, 0), pl = val - cost;
+  $('usdIn').value = usd;
+  let cost = 0, val = 0; const by = {};
+  invs.forEach(i => { const c = calc(i); cost += c.cost; val += c.val; by[i.asset_type] = (by[i.asset_type] || 0) + c.val; });
+  const pl = val - cost;
   $('invCost').textContent = rp(cost); $('invVal').textContent = rp(val);
   $('invPL').textContent = rp(pl) + (cost ? ` (${(pl / cost * 100).toFixed(1)}%)` : ''); $('invPL').className = pl >= 0 ? 'in' : 'out';
-  $('invList').innerHTML = invs.map(i => {
-    const p = i.shares * (i.last_price - i.avg_price), pc = i.avg_price ? (i.last_price / i.avg_price - 1) * 100 : 0;
-    return `<li><div><b>${esc(i.ticker)}</b><small>${i.shares / 100} lot · beli ${rp(i.avg_price)} · kini ${rp(i.last_price)}</small></div>
-      <div><span class="${p >= 0 ? 'in' : 'out'}">${rp(p)} (${pc.toFixed(1)}%)</span>
-      <span class="acts"><button data-act="px" data-id="${i.id}">Harga</button><button data-act="del" data-id="${i.id}">×</button></span></div></li>`;
-  }).join('') || '<li>Belum ada saham.</li>';
+  if (alloc) alloc.destroy();
+  alloc = new Chart($('allocChart'), { type: 'doughnut', data: { labels: Object.keys(by).map(k => AT[k]?.label || k), datasets: [{ data: Object.values(by) }] }, options: { plugins: { legend: { position: 'bottom' } } } });
+  $('invList').innerHTML = Object.keys(AT).map(t => {
+    const g = invs.filter(i => i.asset_type === t);
+    return g.length ? `<li class="grp">${AT[t].label}</li>` + g.map(invRow).join('') : '';
+  }).join('') || '<li>Belum ada aset.</li>';
 }
+
+function setType() {
+  const t = $('itype').value, c = AT[t], d = t === 'deposito';
+  $('iname').placeholder = c.name; $('iqty').placeholder = c.qty; $('iavg').placeholder = c.avg; $('ilast').placeholder = c.last;
+  $('ilast').hidden = d; $('ilast').required = !d;
+  $('icur').hidden = c.cur !== 'ask'; $('idep').hidden = !d;
+  $('istart').required = d; $('iend').required = d;
+  if (d && !$('istart').value) $('istart').value = todayStr();
+}
+$('itype').onchange = setType;
+setType();
+
+$('usdSave').onclick = async () => {
+  const v = parseFloat($('usdIn').value); if (!(v > 0)) return;
+  const { error } = await sb.from('settings').upsert({ key: 'usd_idr', value: v });
+  if (error) alert(error.message); else load();
+};
+
 $('invList').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
   const i = invs.find(x => x.id === b.dataset.id); if (!i) return;
   let error;
   if (b.dataset.act === 'del') {
-    if (!confirm('Hapus ' + i.ticker + '?')) return;
+    if (!confirm('Hapus ' + i.name + '?')) return;
     ({ error } = await sb.from('investments').delete().eq('id', i.id));
-  } else {
-    const v = parseFloat(prompt('Harga sekarang ' + i.ticker + ' per lembar:', i.last_price));
+  } else if (b.dataset.act === 'px') {
+    const v = parseFloat(prompt('Harga sekarang ' + i.name + ':', i.last_price));
     if (!(v >= 0)) return;
     ({ error } = await sb.from('investments').update({ last_price: v }).eq('id', i.id));
+  } else {
+    const mult = i.asset_type === 'saham_id' ? 100 : 1;
+    const q = parseFloat(prompt('Jumlah baru' + (mult > 1 ? ' (lot)' : '') + ':', i.quantity / mult));
+    const a = parseFloat(prompt('Harga beli rata-rata baru:', i.avg_price));
+    if (!(q > 0) || !(a >= 0)) return;
+    ({ error } = await sb.from('investments').update({ quantity: q * mult, avg_price: a }).eq('id', i.id));
   }
   if (error) alert(error.message); else load();
 };
+
 $('invForm').onsubmit = async e => {
   e.preventDefault();
-  const { error } = await sb.from('investments').insert({
-    ticker: $('ticker').value.trim().toUpperCase(), shares: parseInt($('lot').value, 10) * 100,
-    avg_price: parseFloat($('avg').value), last_price: parseFloat($('last').value) });
+  const t = $('itype').value, c = AT[t];
+  const rec = { asset_type: t, name: $('iname').value.trim(), currency: c.cur === 'ask' ? $('icur').value : c.cur };
+  if (t === 'deposito') {
+    Object.assign(rec, { quantity: 1, avg_price: parseFloat($('iqty').value), last_price: parseFloat($('iqty').value),
+      rate: parseFloat($('iavg').value), start_date: $('istart').value, maturity_date: $('iend').value, tax_pct: parseFloat($('itax').value) || 0 });
+  } else {
+    Object.assign(rec, { quantity: parseFloat($('iqty').value) * (c.mult || 1), avg_price: parseFloat($('iavg').value), last_price: parseFloat($('ilast').value) });
+  }
+  if (t !== 'deposito') rec.name = rec.name.toUpperCase();
+  const { error } = await sb.from('investments').insert(rec);
   if (error) { alert(error.message); return; }
-  e.target.reset(); load();
+  e.target.reset(); setType(); load();
 };
 
 show();

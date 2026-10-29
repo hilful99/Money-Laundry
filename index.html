@@ -70,15 +70,30 @@
       <div class="card"><small>Nilai Kini</small><h2 id="invVal">-</h2></div>
       <div class="card"><small>Untung/Rugi</small><h2 id="invPL">-</h2></div>
     </div>
+    <div class="card row"><label>Kurs US$ (Rp) <input id="usdIn" type="number" step="any" inputmode="decimal"></label><button id="usdSave" style="width:auto">Simpan</button></div>
     <form id="invForm" class="card">
-      <h3>Tambah Saham</h3>
-      <input id="ticker" type="text" placeholder="Kode saham (mis. BBCA)" required>
-      <input id="lot" type="number" min="1" inputmode="numeric" placeholder="Jumlah lot (1 lot = 100 lembar)" required>
-      <input id="avg" type="number" min="0" step="any" inputmode="decimal" placeholder="Harga beli rata-rata per lembar" required>
-      <input id="last" type="number" min="0" step="any" inputmode="decimal" placeholder="Harga sekarang per lembar" required>
+      <h3>Tambah Aset</h3>
+      <select id="itype">
+        <option value="saham_id">Saham Indonesia</option><option value="saham_us">Saham USA</option>
+        <option value="emas">Emas</option><option value="bitcoin">Bitcoin / Kripto</option>
+        <option value="forex">Forex / Valas</option><option value="deposito">Deposito</option>
+      </select>
+      <input id="iname" type="text" required>
+      <input id="iqty" type="number" min="0" step="any" inputmode="decimal" required>
+      <input id="iavg" type="number" min="0" step="any" inputmode="decimal" required>
+      <input id="ilast" type="number" min="0" step="any" inputmode="decimal" required>
+      <select id="icur" hidden><option value="USD">Harga dalam US$</option><option value="IDR">Harga dalam Rupiah</option></select>
+      <div id="idep" hidden>
+        <label>Tanggal mulai <input id="istart" type="date"></label>
+        <label>Jatuh tempo <input id="iend" type="date"></label>
+        <label>Pajak bunga (%) <input id="itax" type="number" min="0" step="any" value="20"></label>
+      </div>
       <button>Simpan</button>
     </form>
-    <div class="card"><h3>Portofolio</h3><small>Harga sekarang diisi manual, ketuk "Harga" untuk memperbarui.</small><ul id="invList"></ul></div>
+    <div class="card"><h3>Alokasi Aset</h3><canvas id="allocChart" height="200"></canvas></div>
+    <div class="card"><h3>Portofolio</h3>
+      <small>Harga sekarang diisi manual (ketuk "Harga"). Aset US$ dikonversi dengan kurs di atas, selisih kurs belum dihitung terpisah. Bunga deposito adalah estimasi.</small>
+      <ul id="invList"></ul></div>
   </div>
 </main>
 <script src="app.js"></script>

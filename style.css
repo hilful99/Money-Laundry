@@ -29,3 +29,6 @@ nav button.on{background:#0f766e;color:#fff}
 .bar i.warn{background:#d97706}.bar i.over{background:#b91c1c}
 li .acts{white-space:nowrap}
 li .acts button{color:#0f766e;font-size:.85rem}
+li.grp{display:block;border:0;padding:14px 0 2px;font-weight:600;color:#0f766e}
+label{display:block;font-size:.85rem;margin-top:6px}
+.row label{display:flex}
