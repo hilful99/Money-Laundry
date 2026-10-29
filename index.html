@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catatan Keuangan</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<section id="login" class="card narrow" hidden>
+  <h1>Catatan Keuangan</h1>
+  <form id="loginForm">
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="password" type="password" placeholder="Password" required>
+    <button>Masuk</button>
+    <p id="loginErr" class="err"></p>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <header>
+    <b>Catatan Keuangan</b>
+    <span><small id="who"></small> <button id="logout" class="ghost">Keluar</button></span>
+  </header>
+
+  <div class="card row">
+    <label>Bulan <input id="month" type="month"></label>
+  </div>
+
+  <div class="grid">
+    <div class="card"><small>Pemasukan</small><h2 id="sumIn" class="in">-</h2></div>
+    <div class="card"><small>Pengeluaran</small><h2 id="sumOut" class="out">-</h2></div>
+    <div class="card"><small>Saldo</small><h2 id="sumBal">-</h2></div>
+  </div>
+
+  <form id="txForm" class="card">
+    <h3>Tambah Transaksi</h3>
+    <select id="type"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
+    <input id="amount" type="number" inputmode="numeric" min="1" placeholder="Jumlah (Rp)" required>
+    <select id="category"></select>
+    <input id="note" type="text" placeholder="Catatan (opsional)">
+    <input id="date" type="date" required>
+    <button>Simpan</button>
+  </form>
+
+  <div class="card"><h3>Pengeluaran per Kategori</h3><canvas id="chart" height="200"></canvas></div>
+
+  <div class="card"><h3>Riwayat</h3><ul id="list"></ul></div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
