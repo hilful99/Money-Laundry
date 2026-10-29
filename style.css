@@ -16,3 +16,16 @@ ul{list-style:none;padding:0;margin:0}
 li{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #eef0f2}
 li small{display:block;color:#6b7280}
 li button{width:auto;padding:2px 8px;margin:0;background:none;color:#b91c1c;font-size:1.2rem}
+nav{display:flex;gap:6px;margin-bottom:12px}
+nav button{margin:0;background:#e5e7eb;color:#1f2933}
+nav button.on{background:#0f766e;color:#fff}
+.banner{background:#fef3c7;border-left:4px solid #d97706;padding:8px 12px;border-radius:8px;margin-bottom:8px;font-size:.9rem}
+.banner.bad{background:#fee2e2;border-color:#b91c1c}
+.bud{margin:12px 0}
+.bl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bl input{width:130px;margin:0;padding:6px}
+.bar{background:#e5e7eb;border-radius:6px;height:8px;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:#0f766e}
+.bar i.warn{background:#d97706}.bar i.over{background:#b91c1c}
+li .acts{white-space:nowrap}
+li .acts button{color:#0f766e;font-size:.85rem}

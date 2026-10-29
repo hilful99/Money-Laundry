@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Catatan Keuangan</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0f766e">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -25,30 +28,58 @@
     <b>Catatan Keuangan</b>
     <span><small id="who"></small> <button id="logout" class="ghost">Keluar</button></span>
   </header>
+  <nav id="tabs">
+    <button data-tab="tx" class="on">Transaksi</button>
+    <button data-tab="bud">Anggaran</button>
+    <button data-tab="inv">Investasi</button>
+  </nav>
 
-  <div class="card row">
-    <label>Bulan <input id="month" type="month"></label>
+  <div id="tab-tx">
+    <div class="card row"><label>Bulan <input id="month" type="month"></label></div>
+    <div id="warn"></div>
+    <div class="grid">
+      <div class="card"><small>Pemasukan</small><h2 id="sumIn" class="in">-</h2></div>
+      <div class="card"><small>Pengeluaran</small><h2 id="sumOut" class="out">-</h2></div>
+      <div class="card"><small>Saldo</small><h2 id="sumBal">-</h2></div>
+    </div>
+    <form id="txForm" class="card">
+      <h3 id="formTitle">Tambah Transaksi</h3>
+      <select id="type"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
+      <input id="amount" type="number" inputmode="numeric" min="1" placeholder="Jumlah (Rp)" required>
+      <select id="category"></select>
+      <input id="note" type="text" placeholder="Catatan (opsional)">
+      <input id="date" type="date" required>
+      <button id="saveBtn">Simpan</button>
+      <button type="button" id="cancelEdit" class="ghost" hidden>Batal edit</button>
+    </form>
+    <div class="card"><h3>Tren 6 Bulan</h3><canvas id="trend" height="200"></canvas></div>
+    <div class="card"><h3>Pengeluaran per Kategori</h3><canvas id="chart" height="200"></canvas></div>
+    <div class="card"><h3>Riwayat</h3><ul id="list"></ul></div>
   </div>
 
-  <div class="grid">
-    <div class="card"><small>Pemasukan</small><h2 id="sumIn" class="in">-</h2></div>
-    <div class="card"><small>Pengeluaran</small><h2 id="sumOut" class="out">-</h2></div>
-    <div class="card"><small>Saldo</small><h2 id="sumBal">-</h2></div>
+  <div id="tab-bud" hidden>
+    <div class="card"><h3>Anggaran Bulanan per Kategori</h3>
+      <small>Isi batas per kategori (Rp), kosongkan atau 0 untuk menghapus. Dihitung dari bulan yang dipilih di tab Transaksi.</small>
+      <div id="budList"></div>
+    </div>
   </div>
 
-  <form id="txForm" class="card">
-    <h3>Tambah Transaksi</h3>
-    <select id="type"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
-    <input id="amount" type="number" inputmode="numeric" min="1" placeholder="Jumlah (Rp)" required>
-    <select id="category"></select>
-    <input id="note" type="text" placeholder="Catatan (opsional)">
-    <input id="date" type="date" required>
-    <button>Simpan</button>
-  </form>
-
-  <div class="card"><h3>Pengeluaran per Kategori</h3><canvas id="chart" height="200"></canvas></div>
-
-  <div class="card"><h3>Riwayat</h3><ul id="list"></ul></div>
+  <div id="tab-inv" hidden>
+    <div class="grid">
+      <div class="card"><small>Modal</small><h2 id="invCost">-</h2></div>
+      <div class="card"><small>Nilai Kini</small><h2 id="invVal">-</h2></div>
+      <div class="card"><small>Untung/Rugi</small><h2 id="invPL">-</h2></div>
+    </div>
+    <form id="invForm" class="card">
+      <h3>Tambah Saham</h3>
+      <input id="ticker" type="text" placeholder="Kode saham (mis. BBCA)" required>
+      <input id="lot" type="number" min="1" inputmode="numeric" placeholder="Jumlah lot (1 lot = 100 lembar)" required>
+      <input id="avg" type="number" min="0" step="any" inputmode="decimal" placeholder="Harga beli rata-rata per lembar" required>
+      <input id="last" type="number" min="0" step="any" inputmode="decimal" placeholder="Harga sekarang per lembar" required>
+      <button>Simpan</button>
+    </form>
+    <div class="card"><h3>Portofolio</h3><small>Harga sekarang diisi manual, ketuk "Harga" untuk memperbarui.</small><ul id="invList"></ul></div>
+  </div>
 </main>
 <script src="app.js"></script>
 </body>
