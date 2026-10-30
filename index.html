@@ -42,6 +42,7 @@
       <div class="card"><small>Pengeluaran</small><h2 id="sumOut" class="out">-</h2></div>
       <div class="card"><small>Saldo</small><h2 id="sumBal">-</h2></div>
     </div>
+    <div class="card"><h3>Saldo per Orang</h3><div class="tw"><table class="tbl sm"><thead><tr><th>Nama</th><th class="r">Pemasukan</th><th class="r">Pengeluaran</th><th class="r">Saldo</th></tr></thead><tbody id="persons"></tbody></table></div></div>
     <form id="txForm" class="card">
       <h3 id="formTitle">Tambah Transaksi</h3>
       <select id="type"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
@@ -54,7 +55,7 @@
     </form>
     <div class="card"><h3>Tren 6 Bulan</h3><canvas id="trend" height="200"></canvas></div>
     <div class="card"><h3>Pengeluaran per Kategori</h3><canvas id="chart" height="200"></canvas></div>
-    <div class="card"><h3>Riwayat</h3><ul id="list"></ul></div>
+    <div class="card"><h3>Riwayat</h3><div class="tw"><table class="tbl"><thead><tr><th>Tanggal</th><th>Kategori</th><th>Catatan</th><th>Oleh</th><th class="r">Jumlah</th><th></th></tr></thead><tbody id="list"></tbody></table></div></div>
   </div>
 
   <div id="tab-bud" hidden>
@@ -96,6 +97,7 @@
       <ul id="invList"></ul></div>
   </div>
 </main>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

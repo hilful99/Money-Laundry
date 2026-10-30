@@ -32,3 +32,15 @@ li .acts button{color:#0f766e;font-size:.85rem}
 li.grp{display:block;border:0;padding:14px 0 2px;font-weight:600;color:#0f766e}
 label{display:block;font-size:.85rem;margin-top:6px}
 .row label{display:flex}
+.tw{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:.9rem;min-width:520px;margin-top:6px}
+.tbl.sm{min-width:0}
+.tbl th{background:#1d4ed8;color:#fff;text-align:left;padding:8px;font-weight:600;white-space:nowrap}
+.tbl th:first-child{border-top-left-radius:8px}.tbl th:last-child{border-top-right-radius:8px}
+.tbl td{padding:7px 8px;border-bottom:1px solid #dbeafe}
+.tbl tbody tr:nth-child(even){background:#eff6ff}
+.tbl tbody tr:hover{background:#dbeafe}
+.tbl .r{text-align:right;white-space:nowrap}
+.tbl tr.tot td{background:#bfdbfe;font-weight:700;border-top:2px solid #1d4ed8}
+.tbl .acts{white-space:nowrap}
+.tbl .acts button{width:auto;margin:0 2px;padding:2px 8px;background:none;color:#1d4ed8;font-size:.85rem}

@@ -1,12 +1,13 @@
 // ISI DUA BARIS INI (sama seperti sebelumnya)
 const SUPABASE_URL = 'https://buhsxoygdzwhjaakrflb.supabase.co';
-const SUPABASE_KEY = 'sb_publishable__iDqyEypNMhENxsPYw1Drw_Zwp_SVYB';
+const SUPABASE_KEY = 'sb_secret_VuKYKpU7SLf_Q-c9EdwQqg_Av9_IQrn';
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const rp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
+const who = r => { const e = (r.created_by_email || '').toLowerCase(); const k = Object.keys(USERS).find(k => e.includes(k.toLowerCase())); return k ? USERS[k] : e.split('@')[0] || '-'; };
 const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Lainnya'],
   income: ['Gaji', 'Bonus', 'Lainnya']
@@ -75,11 +76,13 @@ const sum = (a, f) => a.filter(f).reduce((s, r) => s + r.amount, 0);
 function renderTx() {
   const inc = sum(rows, r => r.type === 'income'), out = sum(rows, r => r.type === 'expense');
   $('sumIn').textContent = rp(inc); $('sumOut').textContent = rp(out); $('sumBal').textContent = rp(inc - out);
-  $('list').innerHTML = rows.map(r => `<li><div><b>${esc(r.category)}${r.note ? ' - ' + esc(r.note) : ''}</b>
-    <small>${r.occurred_on} · ${esc((r.created_by_email || '').split('@')[0])}</small></div>
-    <div><span class="${r.type === 'income' ? 'in' : 'out'}">${r.type === 'income' ? '+' : '-'}${rp(r.amount)}</span>
-    <span class="acts"><button data-act="edit" data-id="${r.id}">Edit</button><button data-act="del" data-id="${r.id}">×</button></span></div></li>`).join('')
-    || '<li>Belum ada transaksi bulan ini.</li>';
+  $('list').innerHTML = rows.map(r => `<tr><td>${r.occurred_on}</td><td>${esc(r.category)}</td><td>${esc(r.note || '')}</td><td>${esc(who(r))}</td>
+    <td class="r ${r.type === 'income' ? 'in' : 'out'}">${r.type === 'income' ? '+' : '-'}${rp(r.amount)}</td>
+    <td class="acts"><button data-act="edit" data-id="${r.id}">Edit</button><button data-act="del" data-id="${r.id}">×</button></td></tr>`).join('')
+    || '<tr><td colspan="6">Belum ada transaksi bulan ini.</td></tr>';
+  const names = [...new Set([...Object.values(USERS), ...rows.map(who)])];
+  const prow = (n, i, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(n)}</td><td class="r in">${rp(i)}</td><td class="r out">${rp(o)}</td><td class="r"><b>${rp(i - o)}</b></td></tr>`;
+  $('persons').innerHTML = names.map(n => { const a = rows.filter(r => who(r) === n); return prow(n, sum(a, r => r.type === 'income'), sum(a, r => r.type === 'expense')); }).join('') + prow('Gabungan', inc, out, 'tot');
   const by = {};
   rows.filter(r => r.type === 'expense').forEach(r => by[r.category] = (by[r.category] || 0) + r.amount);
   if (chart) chart.destroy();
