@@ -1,6 +1,8 @@
-// ISI DUA BARIS INI (sama seperti sebelumnya)
-const SUPABASE_URL = 'https://buhsxoygdzwhjaakrflb.supabase.co';
-const SUPABASE_KEY = 'sb_secret_VuKYKpU7SLf_Q-c9EdwQqg_Av9_IQrn';
+// Cek config.js: tampilkan pesan jelas (bukan layar kosong) bila belum benar
+if (typeof SUPABASE_URL === 'undefined' || typeof SUPABASE_KEY === 'undefined' || SUPABASE_URL.includes('GANTI') || SUPABASE_KEY.includes('GANTI')) {
+  document.body.innerHTML = '<div class="card narrow"><h3>config.js belum benar</h3><p>Pastikan file <b>config.js</b> ada di folder paling atas repository GitHub dan SUPABASE_URL serta SUPABASE_KEY sudah diisi (bukan tulisan GANTI).</p></div>';
+  throw new Error('config.js belum diisi');
+}
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
