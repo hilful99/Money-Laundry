@@ -9,6 +9,20 @@ const $ = id => document.getElementById(id);
 const rp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
+function applyChartTheme() {
+  const d = document.documentElement.dataset.theme === 'dark';
+  Chart.defaults.color = d ? '#cbd5e1' : '#475569';
+  Chart.defaults.borderColor = d ? '#334155' : '#e5e7eb';
+  Chart.defaults.elements.arc.borderColor = d ? '#1e293b' : '#ffffff';
+  $('theme').textContent = d ? '☀️' : '🌙';
+}
+applyChartTheme();
+$('theme').onclick = () => {
+  const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = n;
+  try { localStorage.setItem('theme', n); } catch (e) {}
+  applyChartTheme(); renderTx(); renderTrend(); renderInv();
+};
 const who = r => { const e = (r.created_by_email || '').toLowerCase(); const k = Object.keys(USERS).find(k => e.includes(k.toLowerCase())); return k ? USERS[k] : e.split('@')[0] || '-'; };
 const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Lainnya'],
