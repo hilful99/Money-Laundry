@@ -244,7 +244,7 @@ function invRow(i) {
   }
   return `<li><div><b>${esc(i.name)}</b><small>${det}</small></div>
     <div><b>${rp(c.val)}</b><br><span class="${p >= 0 ? 'in' : 'out'}">${rp(p)} (${pc.toFixed(1)}%)</span>
-    <span class="acts">${dep ? '' : `<button data-act="px" data-id="${i.id}">Harga</button><button data-act="ed" data-id="${i.id}">Ubah</button>`}<button data-act="del" data-id="${i.id}">×</button></span></div></li>`;
+    <span class="acts">${dep ? '' : `<button data-act="px" data-id="${i.id}">Harga</button>`}<button data-act="ed" data-id="${i.id}">Ubah</button><button data-act="del" data-id="${i.id}">×</button></span></div></li>`;
 }
 
 function renderInv() {
@@ -268,6 +268,7 @@ function setType() {
   $('ilast').hidden = d; $('ilast').required = !d;
   $('icur').hidden = c.cur !== 'ask'; $('idep').hidden = !d;
   $('istart').required = d; $('iend').required = d;
+  if (d) $('iname').setAttribute('list', 'banks'); else $('iname').removeAttribute('list');
   if (d && !$('istart').value) $('istart').value = todayStr();
 }
 $('itype').onchange = setType;
@@ -290,6 +291,12 @@ $('invList').onclick = async e => {
     const v = parseFloat(prompt('Harga sekarang ' + i.name + ':', i.last_price));
     if (!(v >= 0)) return;
     ({ error } = await sb.from('investments').update({ last_price: v }).eq('id', i.id));
+  } else if (i.asset_type === 'deposito') {
+    const p = parseFloat(prompt('Nominal pokok (Rp):', i.avg_price));
+    const r = parseFloat(prompt('Bunga per tahun (%):', i.rate));
+    const d = prompt('Tanggal jatuh tempo (format TTTT-BB-HH):', i.maturity_date);
+    if (!(p > 0) || !(r >= 0) || !/^\d{4}-\d{2}-\d{2}$/.test(d || '')) { alert('Data tidak valid, perubahan dibatalkan.'); return; }
+    ({ error } = await sb.from('investments').update({ avg_price: p, last_price: p, rate: r, maturity_date: d }).eq('id', i.id));
   } else {
     const mult = i.asset_type === 'saham_id' ? 100 : 1;
     const q = parseFloat(prompt('Jumlah baru' + (mult > 1 ? ' (lot)' : '') + ':', i.quantity / mult));
