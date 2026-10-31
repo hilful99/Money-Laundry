@@ -1,4 +1,4 @@
-// Vercel Serverless Function: mengambil harga pasar dari sisi server (tidak kena blokir CORS browser).
+// Vercel Serverless Function: mengambil harga pasar dari sisi server (bebas blokir CORS browser).
 const SYMS = {
   gold: 'GC=F',      // emas (US$ per troy ounce)
   usd: 'IDR=X',      // USD/IDR
@@ -23,7 +23,7 @@ async function yahoo(sym) {
 module.exports = async (req, res) => {
   const out = {};
   await Promise.all(Object.entries(SYMS).map(async ([k, s]) => { out[k] = await yahoo(s); }));
-  // Cadangan bila Yahoo gagal
+  // Sumber cadangan bila Yahoo gagal
   if (out.usd.error) {
     try { const j = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); if (j.rates?.IDR) out.usd = { price: j.rates.IDR, backup: true }; } catch (e) {}
   }

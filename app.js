@@ -70,7 +70,7 @@ async function show() {
   $('app').hidden = !session;
   if (!session) return;
   $('who').textContent = session.user.email;
-  load();
+  load(); fetchPrices();
   if (!subscribed) {
     subscribed = true;
     sb.channel('all').on('postgres_changes', { event: '*', schema: 'public' }, load).subscribe();
@@ -219,7 +219,13 @@ const AT = {
   forex: { label: 'Forex / Valas', name: 'Mata uang (mis. USD, SGD)', qty: 'Jumlah mata uang', avg: 'Kurs beli (Rp per 1 unit)', last: 'Kurs sekarang (Rp per 1 unit)', cur: 'IDR' },
   deposito: { label: 'Deposito', name: 'Nama bank', qty: 'Nominal pokok (Rp)', avg: 'Bunga per tahun (%)', last: '', cur: 'IDR' }
 };
-const fx = i => i.currency === 'USD' ? usd : 1;
+let live = {};
+const fx = i => i.currency === 'USD' ? (live.usd?.price || usd) : 1;
+const livePx = i => i.asset_type === 'saham_id' ? live[i.name]?.price
+  : (i.asset_type === 'forex' && i.name === 'USD') ? live.usd?.price
+  : (i.asset_type === 'bitcoin' && i.name === 'BTC' && live.btc?.price) ? (i.currency === 'USD' ? live.btc.price : live.btc.price * (live.usd?.price || usd))
+  : undefined;
+const gramIDR = () => live.gold?.price && live.usd?.price ? live.gold.price * live.usd.price / 31.1035 : null;
 const fmt = (n, c) => c === 'USD' ? 'US$ ' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : rp(n);
 const num = n => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 8 });
 
@@ -229,7 +235,7 @@ function calc(i) {
     const days = Math.max(0, (end - s) / 864e5);
     return { cost: i.avg_price, val: i.avg_price + i.avg_price * i.rate / 100 * days / 365 * (1 - (i.tax_pct || 0) / 100) };
   }
-  return { cost: i.quantity * i.avg_price * fx(i), val: i.quantity * i.last_price * fx(i) };
+  return { cost: i.quantity * i.avg_price * fx(i), val: i.quantity * (livePx(i) ?? i.last_price) * fx(i) };
 }
 
 function invRow(i) {
@@ -240,11 +246,11 @@ function invRow(i) {
     det = `${rp(i.avg_price)} · bunga ${i.rate}%/thn · jatuh tempo ${i.maturity_date} (${left > 0 ? left + ' hari lagi' : 'sudah jatuh tempo'})`;
   } else {
     const q = i.asset_type === 'saham_id' ? num(i.quantity / 100) + ' lot' : num(i.quantity) + (i.asset_type === 'emas' ? ' gram' : '');
-    det = `${q} · beli ${fmt(i.avg_price, i.currency)} · kini ${fmt(i.last_price, i.currency)}`;
+    det = `${q} · beli ${fmt(i.avg_price, i.currency)} · kini ${fmt(livePx(i) ?? i.last_price, i.currency)}${livePx(i) ? ' ● live' : ''}${i.asset_type === 'emas' && gramIDR() ? ` · spot ${rp(gramIDR())}/g` : ''}`;
   }
   return `<li><div><b>${esc(i.name)}</b><small>${det}</small></div>
     <div><b>${rp(c.val)}</b><br><span class="${p >= 0 ? 'in' : 'out'}">${rp(p)} (${pc.toFixed(1)}%)</span>
-    <span class="acts">${dep ? '' : `<button data-act="px" data-id="${i.id}">Harga</button>`}<button data-act="ed" data-id="${i.id}">Ubah</button><button data-act="del" data-id="${i.id}">×</button></span></div></li>`;
+    <span class="acts">${dep ? '' : `<button data-act="px" data-id="${i.id}">Harga</button>${i.asset_type === 'emas' && gramIDR() ? `<button data-act="spot" data-id="${i.id}">Spot</button>` : ''}`}<button data-act="ed" data-id="${i.id}">Ubah</button><button data-act="del" data-id="${i.id}">×</button></span></div></li>`;
 }
 
 function renderInv() {
@@ -287,6 +293,9 @@ $('invList').onclick = async e => {
   if (b.dataset.act === 'del') {
     if (!confirm('Hapus ' + i.name + '?')) return;
     ({ error } = await sb.from('investments').delete().eq('id', i.id));
+  } else if (b.dataset.act === 'spot') {
+    if (!confirm('Ganti harga sekarang ' + i.name + ' dengan harga spot ' + rp(gramIDR()) + ' per gram? (emas fisik/Antam biasanya lebih tinggi dari spot)')) return;
+    ({ error } = await sb.from('investments').update({ last_price: Math.round(gramIDR()) }).eq('id', i.id));
   } else if (b.dataset.act === 'px') {
     const v = parseFloat(prompt('Harga sekarang ' + i.name + ':', i.last_price));
     if (!(v >= 0)) return;
@@ -323,5 +332,45 @@ $('invForm').onsubmit = async e => {
   e.target.reset(); setType(); load();
 };
 
+
+const MK = [['gold', 'Emas spot (US$/oz)', 'USD'], ['usd', 'USD/IDR', 'IDR'], ['oil', 'Minyak WTI (US$/barel)', 'USD'], ['brent', 'Minyak Brent (US$/barel)', 'USD'], ['btc', 'Bitcoin (US$)', 'USD'],
+  ['ADRO', 'ADRO (Alamtri Resources)', 'IDR'], ['AADI', 'AADI (Adaro Andalan)', 'IDR'], ['PTRO', 'PTRO (Petrosea)', 'IDR'], ['PTBA', 'PTBA (Bukit Asam)', 'IDR']];
+function renderMarket(info) {
+  $('market').innerHTML = MK.map(([k, n, c]) => {
+    const p = live[k];
+    if (!p || p.error) return `<tr><td>${n}</td><td class="r" colspan="2"><small>tidak tersedia</small></td></tr>`;
+    const ch = p.prev ? (p.price / p.prev - 1) * 100 : null;
+    return `<tr><td>${n}</td><td class="r">${fmt(p.price, c)}</td><td class="r ${ch >= 0 ? 'in' : 'out'}">${ch === null ? '-' : (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'}</td></tr>`;
+  }).join('') + (gramIDR() ? `<tr><td>Emas spot per gram</td><td class="r">${rp(gramIDR())}</td><td></td></tr>` : '');
+  $('mktInfo').textContent = info;
+}
+// Cadangan langsung dari browser (USD, emas, Bitcoin) bila server harga belum aktif
+async function directPrices() {
+  const o = {};
+  try { const j = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); if (j.rates?.IDR) o.usd = { price: j.rates.IDR }; } catch (e) {}
+  try { const j = await (await fetch('https://api.gold-api.com/price/XAU')).json(); if (j.price) o.gold = { price: j.price }; } catch (e) {}
+  try {
+    const j = await (await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true')).json();
+    if (j.bitcoin?.usd) { const p = j.bitcoin.usd, c = j.bitcoin.usd_24h_change; o.btc = { price: p, prev: c != null ? p / (1 + c / 100) : undefined }; }
+  } catch (e) {}
+  return o;
+}
+async function fetchPrices() {
+  let info;
+  try {
+    const r = await fetch('/api/prices');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    live = await r.json();
+    const miss = ['usd', 'gold', 'btc'].filter(k => !live[k] || live[k].error);
+    if (miss.length) { const d = await directPrices(); miss.forEach(k => { if (d[k]) live[k] = d[k]; }); }
+    info = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID') + ' · otomatis tiap 60 detik. Saham BEI bisa tertunda ±10-15 menit.';
+  } catch (e) {
+    live = await directPrices();
+    info = 'Server harga belum aktif (' + e.message + '): hanya USD, emas, dan Bitcoin yang tampil. Saham dan minyak butuh file api/prices.js di GitHub.';
+  }
+  renderMarket(info); renderInv();
+}
+$('mktBtn').onclick = fetchPrices;
+setInterval(() => { if (!document.hidden && !$('app').hidden) fetchPrices(); }, 60000);
 
 show();
