@@ -58,3 +58,9 @@ label{display:block;font-size:.85rem;margin-top:6px}
 .ver summary{cursor:pointer}
 .ver ul{margin-top:8px}
 .ver li{display:block;text-align:left;padding:6px 0}
+.shead{display:flex;justify-content:space-between;align-items:center}
+.cell{background:var(--bg);border-radius:10px;padding:10px}
+#saldoBody .grid{margin:10px 0 4px}
+.seg{display:flex;gap:6px;margin:6px 0}
+.seg button{margin:0;background:var(--chip);color:var(--text)}
+.seg button.on{background:var(--pri);color:#fff}

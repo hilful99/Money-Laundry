@@ -23,12 +23,27 @@ $('theme').onclick = () => {
   try { localStorage.setItem('theme', n); } catch (e) {}
   applyChartTheme(); renderTx(); renderTrend(); renderInv();
 };
+const short = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' M' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' jt' : n >= 1e3 ? Math.round(n / 1e3) + ' rb' : String(n);
+const pieOpts = { plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => {
+  const t = c.dataset.data.reduce((x, y) => x + y, 0);
+  return `${c.label}: ${rp(c.parsed)} (${(c.parsed / t * 100).toFixed(1).replace('.', ',')}%)`; } } } } };
+Chart.register({ id: 'pct', afterDatasetsDraw(ch) {
+  if (!['pie', 'doughnut'].includes(ch.config.type)) return;
+  const ds = ch.data.datasets[0], tot = ds.data.reduce((x, y) => x + y, 0); if (!tot) return;
+  const c = ch.ctx; c.save(); c.font = 'bold 12px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.shadowColor = '#000b'; c.shadowBlur = 3;
+  ch.getDatasetMeta(0).data.forEach((arc, i) => { const p = ds.data[i] / tot * 100; if (p < 4) return; const pos = arc.tooltipPosition(); c.fillText(p.toFixed(1).replace('.', ',') + '%', pos.x, pos.y); });
+  c.restore(); } });
+Chart.register({ id: 'barVal', afterDatasetsDraw(ch) {
+  if (ch.config.type !== 'bar') return;
+  const c = ch.ctx; c.save(); c.font = 'bold 10px system-ui'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  ch.data.datasets.forEach((ds, di) => { c.fillStyle = ds.backgroundColor; ch.getDatasetMeta(di).data.forEach((bar, i) => { const v = ds.data[i]; if (v) c.fillText(short(v), bar.x, bar.y - 3); }); });
+  c.restore(); } });
 const who = r => { const e = (r.created_by_email || '').toLowerCase(); const k = Object.keys(USERS).find(k => e.includes(k.toLowerCase())); return k ? USERS[k] : e.split('@')[0] || '-'; };
 const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Gift', 'Lainnya'],
   income: ['Gaji', 'Bonus', 'Lainnya']
 };
-let all = [], rows = [], budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
+let all = [], rows = [], hist = [], histMode = 'today', budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
 
 const t0 = new Date();
 $('month').value = `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}`;
@@ -55,7 +70,7 @@ async function show() {
   $('app').hidden = !session;
   if (!session) return;
   $('who').textContent = session.user.email;
-  load(); fetchPrices();
+  load();
   if (!subscribed) {
     subscribed = true;
     sb.channel('all').on('postgres_changes', { event: '*', schema: 'public' }, load).subscribe();
@@ -84,30 +99,59 @@ async function load() {
   if (err) { alert('Gagal memuat: ' + err.message + '\n(Sudah menjalankan setup2.sql dan setup3.sql?)'); return; }
   all = t.data; budgets = b.data; invs = i.data; usd = s.data.find(x => x.key === 'usd_idr')?.value || 16000;
   rows = all.filter(r => r.occurred_on.slice(0, 7) === $('month').value);
-  renderTx(); renderTrend(); renderBudget(); renderInv();
+  renderTx(); renderTrend(); renderBudget(); renderInv(); loadHistory();
 }
 
 const sum = (a, f) => a.filter(f).reduce((s, r) => s + r.amount, 0);
 
 function renderTx() {
   const inc = sum(rows, r => r.type === 'income'), out = sum(rows, r => r.type === 'expense');
-  $('sumIn').textContent = rp(inc); $('sumOut').textContent = rp(out); $('sumBal').textContent = rp(inc - out);
-  $('list').innerHTML = rows.map(r => `<tr><td>${r.occurred_on}</td><td>${esc(r.category)}</td><td>${esc(r.note || '')}</td><td>${esc(who(r))}</td>
-    <td class="r ${r.type === 'income' ? 'in' : 'out'}">${r.type === 'income' ? '+' : '-'}${rp(r.amount)}</td>
-    <td class="acts"><button data-act="edit" data-id="${r.id}">Edit</button><button data-act="del" data-id="${r.id}">×</button></td></tr>`).join('')
-    || '<tr><td colspan="6">Belum ada transaksi bulan ini.</td></tr>';
-  const names = [...new Set([...Object.values(USERS), ...rows.map(who)])];
+  $('sumIn').textContent = rp(inc); $('sumOut').textContent = rp(out); $('sumBal').textContent = rp(inc - out); $('saldoMini').textContent = '· ' + rp(inc - out);
+    const names = [...new Set([...Object.values(USERS), ...rows.map(who)])];
   const prow = (n, i, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(n)}</td><td class="r in">${rp(i)}</td><td class="r out">${rp(o)}</td><td class="r"><b>${rp(i - o)}</b></td></tr>`;
   $('persons').innerHTML = names.map(n => { const a = rows.filter(r => who(r) === n); return prow(n, sum(a, r => r.type === 'income'), sum(a, r => r.type === 'expense')); }).join('') + prow('Gabungan', inc, out, 'tot');
   const by = {};
   rows.filter(r => r.type === 'expense').forEach(r => by[r.category] = (by[r.category] || 0) + r.amount);
   if (chart) chart.destroy();
-  chart = new Chart($('chart'), { type: 'doughnut', data: { labels: Object.keys(by), datasets: [{ data: Object.values(by) }] }, options: { plugins: { legend: { position: 'bottom' } } } });
+  chart = new Chart($('chart'), { type: 'pie', data: { labels: Object.keys(by), datasets: [{ data: Object.values(by) }] }, options: pieOpts });
 }
+
+function nowStr() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+async function loadHistory() {
+  let q = sb.from('transactions').select('*');
+  if (histMode === 'today') q = q.eq('occurred_on', nowStr());
+  else {
+    if (!$('hmonth').value) $('hmonth').value = $('month').value;
+    const [y, m] = $('hmonth').value.split('-').map(Number);
+    q = q.gte('occurred_on', `${y}-${pad(m)}-01`).lt('occurred_on', new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10));
+  }
+  const { data, error } = await q.order('occurred_on', { ascending: false }).order('created_at', { ascending: false });
+  if (error) { alert('Gagal memuat riwayat: ' + error.message); return; }
+  hist = data; renderHist();
+}
+function renderHist() {
+  $('list').innerHTML = hist.map(r => `<tr><td>${r.occurred_on}</td><td>${esc(r.category)}</td><td>${esc(r.note || '')}</td><td>${esc(who(r))}</td>
+    <td class="r ${r.type === 'income' ? 'in' : 'out'}">${r.type === 'income' ? '+' : '-'}${rp(r.amount)}</td>
+    <td class="acts"><button data-act="edit" data-id="${r.id}">Edit</button><button data-act="del" data-id="${r.id}">×</button></td></tr>`).join('')
+    || `<tr><td colspan="6">${histMode === 'today' ? 'Belum ada transaksi hari ini.' : 'Belum ada transaksi di bulan ini.'}</td></tr>`;
+  $('histInfo').textContent = `${hist.length} transaksi · masuk ${rp(sum(hist, r => r.type === 'income'))} · keluar ${rp(sum(hist, r => r.type === 'expense'))}`;
+}
+function setHist(m) {
+  histMode = m; $('hToday').classList.toggle('on', m === 'today'); $('hMonth').classList.toggle('on', m === 'month');
+  $('hmonth').hidden = m === 'today'; loadHistory();
+}
+$('hToday').onclick = () => setHist('today'); $('hMonth').onclick = () => setHist('month'); $('hmonth').onchange = loadHistory;
+
+function setSaldo(min) {
+  $('saldoBody').hidden = min; $('saldoToggle').textContent = min ? 'Tampilkan' : 'Minimize';
+  try { localStorage.setItem('saldoMin', min ? '1' : '0'); } catch (e) {}
+}
+$('saldoToggle').onclick = () => setSaldo(!$('saldoBody').hidden);
+try { if (localStorage.getItem('saldoMin') === '1') setSaldo(true); } catch (e) {}
 
 $('list').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
-  const r = rows.find(x => x.id === b.dataset.id); if (!r) return;
+  const r = hist.find(x => x.id === b.dataset.id); if (!r) return;
   if (b.dataset.act === 'del') {
     if (!confirm('Hapus transaksi ini?')) return;
     const { error } = await sb.from('transactions').delete().eq('id', r.id);
@@ -140,10 +184,12 @@ function renderTrend() {
     const key = new Date(Date.UTC(y, m - 1 - k, 1)).toISOString().slice(0, 7), a = all.filter(r => r.occurred_on.slice(0, 7) === key);
     labels.push(key); inc.push(sum(a, r => r.type === 'income')); out.push(sum(a, r => r.type === 'expense'));
   }
+  const d = document.documentElement.dataset.theme === 'dark', g = d ? '#4ade80' : '#15803d', rd = d ? '#f87171' : '#b91c1c';
   if (trend) trend.destroy();
   trend = new Chart($('trend'), { type: 'bar', data: { labels, datasets: [
-    { label: 'Pemasukan', data: inc, backgroundColor: '#15803d' }, { label: 'Pengeluaran', data: out, backgroundColor: '#b91c1c' }] },
-    options: { plugins: { legend: { position: 'bottom' } } } });
+    { label: 'Pemasukan', data: inc, backgroundColor: g }, { label: 'Pengeluaran', data: out, backgroundColor: rd }] },
+    options: { layout: { padding: { top: 20 } }, scales: { y: { ticks: { callback: v => short(v) } } },
+      plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${rp(c.parsed.y)}` } } } } });
 }
 
 function renderBudget() {
@@ -173,13 +219,7 @@ const AT = {
   forex: { label: 'Forex / Valas', name: 'Mata uang (mis. USD, SGD)', qty: 'Jumlah mata uang', avg: 'Kurs beli (Rp per 1 unit)', last: 'Kurs sekarang (Rp per 1 unit)', cur: 'IDR' },
   deposito: { label: 'Deposito', name: 'Nama bank', qty: 'Nominal pokok (Rp)', avg: 'Bunga per tahun (%)', last: '', cur: 'IDR' }
 };
-let live = {};
-const fx = i => i.currency === 'USD' ? (live.usd?.price || usd) : 1;
-const livePx = i => i.asset_type === 'saham_id' ? live[i.name]?.price
-  : (i.asset_type === 'forex' && i.name === 'USD') ? live.usd?.price
-  : (i.asset_type === 'bitcoin' && i.name === 'BTC' && live.btc?.price) ? (i.currency === 'USD' ? live.btc.price : live.btc.price * (live.usd?.price || usd))
-  : undefined;
-const gramIDR = () => live.gold?.price && live.usd?.price ? live.gold.price * live.usd.price / 31.1035 : null;
+const fx = i => i.currency === 'USD' ? usd : 1;
 const fmt = (n, c) => c === 'USD' ? 'US$ ' + n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : rp(n);
 const num = n => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 8 });
 
@@ -189,7 +229,7 @@ function calc(i) {
     const days = Math.max(0, (end - s) / 864e5);
     return { cost: i.avg_price, val: i.avg_price + i.avg_price * i.rate / 100 * days / 365 * (1 - (i.tax_pct || 0) / 100) };
   }
-  return { cost: i.quantity * i.avg_price * fx(i), val: i.quantity * (livePx(i) ?? i.last_price) * fx(i) };
+  return { cost: i.quantity * i.avg_price * fx(i), val: i.quantity * i.last_price * fx(i) };
 }
 
 function invRow(i) {
@@ -200,11 +240,11 @@ function invRow(i) {
     det = `${rp(i.avg_price)} · bunga ${i.rate}%/thn · jatuh tempo ${i.maturity_date} (${left > 0 ? left + ' hari lagi' : 'sudah jatuh tempo'})`;
   } else {
     const q = i.asset_type === 'saham_id' ? num(i.quantity / 100) + ' lot' : num(i.quantity) + (i.asset_type === 'emas' ? ' gram' : '');
-    det = `${q} · beli ${fmt(i.avg_price, i.currency)} · kini ${fmt(livePx(i) ?? i.last_price, i.currency)}${livePx(i) ? ' ● live' : ''}${i.asset_type === 'emas' && gramIDR() ? ` · spot ${rp(gramIDR())}/g` : ''}`;
+    det = `${q} · beli ${fmt(i.avg_price, i.currency)} · kini ${fmt(i.last_price, i.currency)}`;
   }
   return `<li><div><b>${esc(i.name)}</b><small>${det}</small></div>
     <div><b>${rp(c.val)}</b><br><span class="${p >= 0 ? 'in' : 'out'}">${rp(p)} (${pc.toFixed(1)}%)</span>
-    <span class="acts">${dep ? '' : `<button data-act="px" data-id="${i.id}">Harga</button>${i.asset_type === 'emas' && gramIDR() ? `<button data-act="spot" data-id="${i.id}">Spot</button>` : ''}<button data-act="ed" data-id="${i.id}">Ubah</button>`}<button data-act="del" data-id="${i.id}">×</button></span></div></li>`;
+    <span class="acts">${dep ? '' : `<button data-act="px" data-id="${i.id}">Harga</button><button data-act="ed" data-id="${i.id}">Ubah</button>`}<button data-act="del" data-id="${i.id}">×</button></span></div></li>`;
 }
 
 function renderInv() {
@@ -215,7 +255,7 @@ function renderInv() {
   $('invCost').textContent = rp(cost); $('invVal').textContent = rp(val);
   $('invPL').textContent = rp(pl) + (cost ? ` (${(pl / cost * 100).toFixed(1)}%)` : ''); $('invPL').className = pl >= 0 ? 'in' : 'out';
   if (alloc) alloc.destroy();
-  alloc = new Chart($('allocChart'), { type: 'doughnut', data: { labels: Object.keys(by).map(k => AT[k]?.label || k), datasets: [{ data: Object.values(by) }] }, options: { plugins: { legend: { position: 'bottom' } } } });
+  alloc = new Chart($('allocChart'), { type: 'doughnut', data: { labels: Object.keys(by).map(k => AT[k]?.label || k), datasets: [{ data: Object.values(by) }] }, options: pieOpts });
   $('invList').innerHTML = Object.keys(AT).map(t => {
     const g = invs.filter(i => i.asset_type === t);
     return g.length ? `<li class="grp">${AT[t].label}</li>` + g.map(invRow).join('') : '';
@@ -246,9 +286,6 @@ $('invList').onclick = async e => {
   if (b.dataset.act === 'del') {
     if (!confirm('Hapus ' + i.name + '?')) return;
     ({ error } = await sb.from('investments').delete().eq('id', i.id));
-  } else if (b.dataset.act === 'spot') {
-    if (!confirm('Ganti harga sekarang ' + i.name + ' dengan harga spot ' + rp(gramIDR()) + ' per gram? (harga emas fisik/Antam biasanya lebih tinggi dari spot)')) return;
-    ({ error } = await sb.from('investments').update({ last_price: Math.round(gramIDR()) }).eq('id', i.id));
   } else if (b.dataset.act === 'px') {
     const v = parseFloat(prompt('Harga sekarang ' + i.name + ':', i.last_price));
     if (!(v >= 0)) return;
@@ -279,27 +316,5 @@ $('invForm').onsubmit = async e => {
   e.target.reset(); setType(); load();
 };
 
-const MK = [['gold', 'Emas spot (US$/oz)', 'USD'], ['usd', 'USD/IDR', 'IDR'], ['oil', 'Minyak WTI (US$/barel)', 'USD'], ['brent', 'Minyak Brent (US$/barel)', 'USD'], ['btc', 'Bitcoin (US$)', 'USD'],
-  ['ADRO', 'ADRO (Alamtri Resources)', 'IDR'], ['AADI', 'AADI (Adaro Andalan)', 'IDR'], ['PTRO', 'PTRO (Petrosea)', 'IDR'], ['PTBA', 'PTBA (Bukit Asam)', 'IDR']];
-function renderMarket(info) {
-  $('market').innerHTML = MK.map(([k, n, c]) => {
-    const p = live[k];
-    if (!p || p.error) return `<tr><td>${n}</td><td class="r" colspan="2"><small>tidak tersedia</small></td></tr>`;
-    const ch = p.prev ? (p.price / p.prev - 1) * 100 : null;
-    return `<tr><td>${n}</td><td class="r">${fmt(p.price, c)}</td><td class="r ${ch >= 0 ? 'in' : 'out'}">${ch === null ? '-' : (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'}</td></tr>`;
-  }).join('') + (gramIDR() ? `<tr><td>Emas spot per gram</td><td class="r">${rp(gramIDR())}</td><td></td></tr>` : '');
-  $('mktInfo').textContent = info;
-}
-async function fetchPrices() {
-  try {
-    const r = await fetch('/api/prices');
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    live = await r.json();
-    renderMarket('Diperbarui ' + new Date().toLocaleTimeString('id-ID') + ' · otomatis tiap 60 detik. Saham BEI dari Yahoo Finance bisa tertunda ±10-15 menit.');
-    renderInv();
-  } catch (e) { renderMarket('Gagal memuat harga online (' + e.message + '). Pastikan folder api/ sudah ada di GitHub.'); }
-}
-$('mktBtn').onclick = fetchPrices;
-setInterval(() => { if (!document.hidden && !$('app').hidden) fetchPrices(); }, 60000);
 
 show();
