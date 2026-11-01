@@ -66,3 +66,4 @@ label{display:block;font-size:.85rem;margin-top:6px}
 .seg button.on{background:var(--pri);color:#fff}
 #saldoToggle{font-size:1.4rem;line-height:1}
 .tbl tr.grp2 td{background:var(--chip);font-weight:600;color:var(--pri);padding:4px 8px}
+#mktToggle{font-size:1.4rem;line-height:1}

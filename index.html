@@ -60,25 +60,28 @@
       <button type="button" id="cancelEdit" class="ghost" hidden>Batal edit</button>
     </form>
     <div class="card"><h3>Tren 6 Bulan</h3><canvas id="trend" height="200"></canvas></div>
-    <div class="card"><h3>Pengeluaran per Kategori</h3><canvas id="chart" height="200"></canvas></div>
-    <div class="card"><h3>Riwayat</h3>
-      <div class="seg"><button type="button" id="hToday" class="on">Hari ini</button><button type="button" id="hMonth">Per bulan</button></div>
+    <div class="card"><h3>Filter Riwayat</h3>
+      <div class="seg"><button type="button" id="hDay" class="on">Harian</button><button type="button" id="hMonth">Bulanan</button></div>
+      <input id="hday" type="date">
       <input id="hmonth" type="month" hidden>
       <small id="histInfo"></small>
+    </div>
+    <div class="card"><h3>Pengeluaran per Kategori</h3><small id="pieInfo"></small><canvas id="chart" height="200"></canvas></div>
+    <div class="card"><h3>Riwayat</h3>
       <div class="tw"><table class="tbl"><thead><tr><th>Tanggal</th><th>Kategori</th><th>Catatan</th><th>Oleh</th><th class="r">Jumlah</th><th></th></tr></thead><tbody id="list"></tbody></table></div></div>
   </div>
 
   <div id="tab-bud" hidden>
     <div class="card"><h3>Anggaran Bulanan per Kategori</h3>
-      <small>Isi batas per kategori (Rp), kosongkan atau 0 untuk menghapus. Dihitung dari bulan yang dipilih di tab Transaksi.</small>
+      <small>Isi batas per kategori (Rp), kosongkan atau 0 untuk memakai batas otomatis dari rata-rata pengeluaran 3 bulan sebelumnya. Dihitung dari bulan yang dipilih di tab Transaksi.</small>
       <div id="budList"></div>
     </div>
   </div>
 
   <div id="tab-inv" hidden>
-    <div class="card"><h3>Harga Pasar Online</h3>
-      <div class="tw"><table class="tbl sm"><thead><tr><th>Instrumen</th><th class="r">Harga</th><th class="r">Hari ini</th></tr></thead><tbody id="market"></tbody></table></div>
-      <small id="mktInfo">Memuat harga...</small> <button id="mktBtn" class="ghost">Perbarui</button></div>
+    <div class="card"><div class="shead"><h3>Harga Pasar Online</h3><button type="button" id="mktToggle" class="ghost" aria-label="Tampilkan atau sembunyikan tabel" title="Sembunyikan tabel">☰</button></div>
+      <div id="mktBody"><div class="tw"><table class="tbl sm"><thead><tr><th>Instrumen</th><th class="r">Harga</th><th class="r">Hari ini</th></tr></thead><tbody id="market"></tbody></table></div>
+      <small id="mktInfo">Memuat harga...</small> <button id="mktBtn" class="ghost">Perbarui</button></div></div>
     <div class="grid">
       <div class="card"><small>Modal</small><h2 id="invCost">-</h2></div>
       <div class="card"><small>Nilai Kini</small><h2 id="invVal">-</h2></div>
@@ -111,11 +114,12 @@
       <ul id="invList"></ul></div>
   </div>
 <footer class="ver"><details>
-    <summary>Catatan Keuangan <b>v2.0</b></summary>
+    <summary>Catatan Keuangan <b>v2.1</b></summary>
     <ul>
       <li><b>v1.0</b> Versi awal: login, transaksi, ringkasan, grafik, sinkron realtime.</li>
       <li><b>v1.1 - v1.11</b> Edit, anggaran, tren, investasi multi-aset, harga online, saldo per orang, mode gelap, ikon.</li>
-      <li><b>v2.0</b> Saldo terbawa antar bulan, tombol ☰, urutan pasar per jenis, BI Rate (versi sekarang).</li>
+      <li><b>v2.0</b> Saldo terbawa antar bulan, tombol ☰, urutan pasar per jenis, BI Rate.</li>
+      <li><b>v2.1</b> Riwayat harian dengan kalender, pie ikut filter, anggaran otomatis rata-rata 3 bulan, forex lengkap, BI Rate online (versi sekarang).</li>
     </ul>
   </details></footer>
 </main>

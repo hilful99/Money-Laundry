@@ -21,7 +21,7 @@ $('theme').onclick = () => {
   const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = n;
   try { localStorage.setItem('theme', n); } catch (e) {}
-  applyChartTheme(); renderTx(); renderTrend(); renderInv();
+  applyChartTheme(); renderTx(); renderTrend(); renderInv(); renderPie();
 };
 const short = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' M' : n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' jt' : n >= 1e3 ? Math.round(n / 1e3) + ' rb' : String(n);
 const pieOpts = { plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => {
@@ -43,7 +43,7 @@ const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Gift', 'Lainnya'],
   income: ['Gaji', 'Bonus', 'Lainnya']
 };
-let all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'today', budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
+let all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'day', dayTouched = false, budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
 
 const t0 = new Date();
 $('month').value = `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}`;
@@ -113,7 +113,7 @@ async function load() {
   all = t.data; budgets = b.data; invs = i.data; usd = s.data.find(x => x.key === 'usd_idr')?.value || 16000;
   opening = o.data; bi = s.data.find(x => x.key === 'bi_rate')?.value ?? null;
   rows = all.filter(r => r.occurred_on.slice(0, 7) === $('month').value);
-  renderTx(); renderTrend(); renderBudget(); renderInv(); renderMarket(); loadHistory();
+  renderTx(); renderTrend(); renderBudget(); renderInv(); renderMarket(); if (!dayTouched) $('hday').value = nowStr(); loadHistory();
 }
 
 const sum = (a, f) => a.filter(f).reduce((s, r) => s + r.amount, 0);
@@ -126,16 +126,12 @@ function renderTx() {
   const names = [...new Set([...Object.values(USERS), ...rows.map(who), ...opening.map(who)])];
   const prow = (n, o0, i, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(n)}</td><td class="r">${rp(o0)}</td><td class="r in">${rp(i)}</td><td class="r out">${rp(o)}</td><td class="r"><b>${rp(o0 + i - o)}</b></td></tr>`;
   $('persons').innerHTML = names.map(n => { const a = rows.filter(r => who(r) === n); return prow(n, openOf(r => who(r) === n), sum(a, r => r.type === 'income'), sum(a, r => r.type === 'expense')); }).join('') + prow('Gabungan', openOf(() => true), inc, out, 'tot');
-  const by = {};
-  rows.filter(r => r.type === 'expense').forEach(r => by[r.category] = (by[r.category] || 0) + r.amount);
-  if (chart) chart.destroy();
-  chart = new Chart($('chart'), { type: 'pie', data: { labels: Object.keys(by), datasets: [{ data: Object.values(by) }] }, options: pieOpts });
 }
 
 function nowStr() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 async function loadHistory() {
   let q = sb.from('transactions').select('*');
-  if (histMode === 'today') q = q.eq('occurred_on', nowStr());
+  if (histMode === 'day') q = q.eq('occurred_on', $('hday').value || nowStr());
   else {
     if (!$('hmonth').value) $('hmonth').value = $('month').value;
     const [y, m] = $('hmonth').value.split('-').map(Number);
@@ -145,18 +141,28 @@ async function loadHistory() {
   if (error) { alert('Gagal memuat riwayat: ' + error.message); return; }
   hist = data; renderHist();
 }
+function renderPie() {
+  const by = {};
+  hist.filter(r => r.type === 'expense').forEach(r => by[r.category] = (by[r.category] || 0) + r.amount);
+  $('pieInfo').textContent = (histMode === 'day' ? 'Tanggal ' + ($('hday').value || nowStr()) : 'Bulan ' + $('hmonth').value) + (Object.keys(by).length ? '' : ' · belum ada pengeluaran');
+  if (chart) chart.destroy();
+  chart = new Chart($('chart'), { type: 'pie', data: { labels: Object.keys(by), datasets: [{ data: Object.values(by) }] }, options: pieOpts });
+}
 function renderHist() {
   $('list').innerHTML = hist.map(r => `<tr><td>${r.occurred_on}</td><td>${esc(r.category)}</td><td>${esc(r.note || '')}</td><td>${esc(who(r))}</td>
     <td class="r ${r.type === 'income' ? 'in' : 'out'}">${r.type === 'income' ? '+' : '-'}${rp(r.amount)}</td>
     <td class="acts"><button data-act="edit" data-id="${r.id}">Edit</button><button data-act="del" data-id="${r.id}">×</button></td></tr>`).join('')
-    || `<tr><td colspan="6">${histMode === 'today' ? 'Belum ada transaksi hari ini.' : 'Belum ada transaksi di bulan ini.'}</td></tr>`;
+    || `<tr><td colspan="6">${histMode === 'day' ? 'Belum ada transaksi di tanggal ini.' : 'Belum ada transaksi di bulan ini.'}</td></tr>`;
+  renderPie();
   $('histInfo').textContent = `${hist.length} transaksi · masuk ${rp(sum(hist, r => r.type === 'income'))} · keluar ${rp(sum(hist, r => r.type === 'expense'))}`;
 }
 function setHist(m) {
-  histMode = m; $('hToday').classList.toggle('on', m === 'today'); $('hMonth').classList.toggle('on', m === 'month');
-  $('hmonth').hidden = m === 'today'; loadHistory();
+  histMode = m; $('hDay').classList.toggle('on', m === 'day'); $('hMonth').classList.toggle('on', m === 'month');
+  $('hday').hidden = m !== 'day'; $('hmonth').hidden = m !== 'month'; loadHistory();
 }
-$('hToday').onclick = () => setHist('today'); $('hMonth').onclick = () => setHist('month'); $('hmonth').onchange = loadHistory;
+$('hday').value = nowStr();
+$('hDay').onclick = () => setHist('day'); $('hMonth').onclick = () => setHist('month'); $('hmonth').onchange = loadHistory;
+$('hday').onchange = () => { dayTouched = true; loadHistory(); };
 
 function setSaldo(min) {
   $('saldoBody').hidden = min; $('saldoToggle').title = min ? 'Tampilkan saldo' : 'Sembunyikan saldo';
@@ -208,17 +214,29 @@ function renderTrend() {
       plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${rp(c.parsed.y)}` } } } } });
 }
 
+function avg3(c) {
+  const [y, m] = $('month').value.split('-').map(Number); let t = 0;
+  for (let k = 1; k <= 3; k++) {
+    const key = new Date(Date.UTC(y, m - 1 - k, 1)).toISOString().slice(0, 7);
+    t += sum(all, r => r.type === 'expense' && r.category === c && r.occurred_on.slice(0, 7) === key);
+  }
+  return Math.round(t / 3);
+}
 function renderBudget() {
-  let warn = '';
-  $('budList').innerHTML = CATS.expense.map(c => {
-    const lim = budgets.find(b => b.category === c)?.amount || 0, sp = sum(rows, r => r.type === 'expense' && r.category === c);
+  let warn = '', totAvg = 0;
+  const items = CATS.expense.map(c => {
+    const manual = budgets.find(b => b.category === c)?.amount || 0, av = avg3(c), lim = manual || av;
+    totAvg += av;
+    const sp = sum(rows, r => r.type === 'expense' && r.category === c);
     const pct = lim ? Math.round(sp / lim * 100) : 0, cls = pct > 100 ? 'over' : pct >= 80 ? 'warn' : '';
     if (pct > 100) warn += `<div class="banner bad">⛔ ${c} melebihi anggaran (${pct}%)</div>`;
     else if (pct >= 80) warn += `<div class="banner">⚠️ ${c} sudah ${pct}% dari anggaran</div>`;
     return `<div class="bud"><div class="bl"><b>${c}</b><span><small>${rp(sp)} / </small>
-      <input type="number" min="0" data-cat="${c}" value="${lim || ''}" placeholder="Batas Rp"></span></div>
-      ${lim ? `<div class="bar"><i class="${cls}" style="width:${Math.min(pct, 100)}%"></i></div><small>${pct}% terpakai</small>` : ''}</div>`;
-  }).join('');
+      <input type="number" min="0" data-cat="${c}" value="${manual || ''}" placeholder="${av ? 'Auto ' + short(av) : 'Batas Rp'}"></span></div>
+      ${lim ? `<div class="bar"><i class="${cls}" style="width:${Math.min(pct, 100)}%"></i></div>` : ''}
+      <small>${lim ? pct + '% terpakai · ' : ''}Rata-rata 3 bulan: ${rp(av)}${!manual && av ? ' · batas otomatis' : ''}</small></div>`;
+  });
+  $('budList').innerHTML = `<small>Total rata-rata pengeluaran 3 bulan sebelumnya: <b>${rp(totAvg)}</b> per bulan</small>` + items.join('');
   $('warn').innerHTML = warn;
 }
 $('budList').onchange = async e => {
@@ -238,7 +256,7 @@ const AT = {
 let live = {};
 const fx = i => i.currency === 'USD' ? (live.usd?.price || usd) : 1;
 const livePx = i => i.asset_type === 'saham_id' ? live[i.name]?.price
-  : (i.asset_type === 'forex' && i.name === 'USD') ? live.usd?.price
+  : i.asset_type === 'forex' ? (i.name === 'USD' ? live.usd : live[i.name])?.price
   : (i.asset_type === 'bitcoin' && i.name === 'BTC' && live.btc?.price) ? (i.currency === 'USD' ? live.btc.price : live.btc.price * (live.usd?.price || usd))
   : undefined;
 const gramIDR = () => live.gold?.price && live.usd?.price ? live.gold.price * live.usd.price / 31.1035 : null;
@@ -349,35 +367,46 @@ $('invForm').onsubmit = async e => {
 };
 
 
+const FXC = ['SGD', 'THB', 'VND', 'SAR', 'GBP', 'EUR'];
+const fxr = n => 'Rp ' + n.toLocaleString('id-ID', { maximumFractionDigits: n < 10 ? 4 : 2 });
 const MK = [['#', 'Saham Indonesia'], ['ADRO', 'ADRO (Alamtri Resources)', 'IDR'], ['AADI', 'AADI (Adaro Andalan)', 'IDR'], ['PTRO', 'PTRO (Petrosea)', 'IDR'], ['PTBA', 'PTBA (Bukit Asam)', 'IDR'],
   ['#', 'Emas'], ['gold', 'Emas spot (US$/oz)', 'USD'],
   ['#', 'Bitcoin'], ['btc', 'Bitcoin (US$)', 'USD'],
-  ['#', 'Forex'], ['usd', 'USD/IDR', 'IDR'],
+  ['#', 'Forex (per 1 unit, terhadap Rupiah)'], ['usd', 'USD/IDR (Dolar AS)', 'RATE'], ['SGD', 'SGD/IDR (Dolar Singapura)', 'RATE'], ['THB', 'THB/IDR (Baht Thailand)', 'RATE'],
+  ['VND', 'VND/IDR (Dong Vietnam)', 'RATE'], ['SAR', 'SAR/IDR (Riyal Saudi)', 'RATE'], ['GBP', 'GBP/IDR (Poundsterling)', 'RATE'], ['EUR', 'EUR/IDR (Euro)', 'RATE'],
   ['#', 'Minyak'], ['oil', 'Minyak WTI (US$/barel)', 'USD'], ['brent', 'Minyak Brent (US$/barel)', 'USD']];
 let mktMsg = '';
 function renderMarket(info) {
   if (info !== undefined) mktMsg = info;
+  const biOn = live.bi?.price, biVal = biOn ?? bi;
+  const biSrc = biOn != null ? `<br><small>online${live.bi.date ? ' · ' + live.bi.date : ''}</small>` : (bi != null ? '<br><small>manual</small>' : '');
   $('market').innerHTML = MK.map(([k, n, c]) => {
     if (k === '#') return `<tr class="grp2"><td colspan="3">${n}</td></tr>`;
     const p = live[k];
     if (!p || p.error) return `<tr><td>${n}</td><td class="r" colspan="2"><small>tidak tersedia</small></td></tr>`;
     const ch = p.prev ? (p.price / p.prev - 1) * 100 : null;
-    return `<tr><td>${n}</td><td class="r">${fmt(p.price, c)}</td><td class="r ${ch >= 0 ? 'in' : 'out'}">${ch === null ? '-' : (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'}</td></tr>`
+    return `<tr><td>${n}</td><td class="r">${c === 'RATE' ? fxr(p.price) : fmt(p.price, c)}</td><td class="r ${ch >= 0 ? 'in' : 'out'}">${ch === null ? '-' : (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'}</td></tr>`
       + (k === 'gold' && gramIDR() ? `<tr><td>Emas spot per gram</td><td class="r">${rp(gramIDR())}</td><td></td></tr>` : '');
-  }).join('') + `<tr class="grp2"><td colspan="3">Suku bunga</td></tr><tr><td>BI Rate (diisi manual)</td><td class="r">${bi == null ? '-' : bi.toFixed(2).replace('.', ',') + '%'}</td><td class="r acts"><button type="button">Ubah</button></td></tr>`;
+  }).join('') + `<tr class="grp2"><td colspan="3">Suku bunga</td></tr><tr><td>BI Rate</td><td class="r">${biVal == null ? '-' : biVal.toFixed(2).replace('.', ',') + '%'}${biSrc}</td><td class="r acts"><button type="button" title="Isi manual bila online tidak tersedia">Ubah</button></td></tr>`;
   $('mktInfo').textContent = mktMsg;
 }
 $('market').onclick = async e => {
   if (!e.target.closest('button')) return;
-  const v = parseFloat(String(prompt('BI Rate (% per tahun), contoh 5.75:', bi ?? '')).replace(',', '.'));
+  const v = parseFloat(String(prompt('BI Rate manual (% per tahun), contoh 5.75:', bi ?? '')).replace(',', '.'));
   if (!(v >= 0)) return;
   const { error } = await sb.from('settings').upsert({ key: 'bi_rate', value: v });
   if (error) alert(error.message); else load();
 };
+function setMkt(min) {
+  $('mktBody').hidden = min; $('mktToggle').title = min ? 'Tampilkan tabel' : 'Sembunyikan tabel';
+  try { localStorage.setItem('mktMin', min ? '1' : '0'); } catch (e) {}
+}
+$('mktToggle').onclick = () => setMkt(!$('mktBody').hidden);
+try { if (localStorage.getItem('mktMin') === '1') setMkt(true); } catch (e) {}
 // Cadangan langsung dari browser (USD, emas, Bitcoin) bila server harga belum aktif
 async function directPrices() {
   const o = {};
-  try { const j = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); if (j.rates?.IDR) o.usd = { price: j.rates.IDR }; } catch (e) {}
+  try { const j = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); if (j.rates?.IDR) { o.usd = { price: j.rates.IDR }; FXC.forEach(c => { if (j.rates[c]) o[c] = { price: j.rates.IDR / j.rates[c] }; }); } } catch (e) {}
   try { const j = await (await fetch('https://api.gold-api.com/price/XAU')).json(); if (j.price) o.gold = { price: j.price }; } catch (e) {}
   try {
     const j = await (await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true')).json();
@@ -391,7 +420,7 @@ async function fetchPrices() {
     const r = await fetch('/api/prices');
     if (!r.ok) throw new Error('HTTP ' + r.status);
     live = await r.json();
-    const miss = ['usd', 'gold', 'btc'].filter(k => !live[k] || live[k].error);
+    const miss = ['usd', 'gold', 'btc', ...FXC].filter(k => !live[k] || live[k].error);
     if (miss.length) { const d = await directPrices(); miss.forEach(k => { if (d[k]) live[k] = d[k]; }); }
     info = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID') + ' · otomatis tiap 60 detik. Saham BEI bisa tertunda ±10-15 menit.';
   } catch (e) {
