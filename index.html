@@ -39,14 +39,14 @@
     <div class="card row"><label>Bulan <input id="month" type="month"></label></div>
     <div id="warn"></div>
     <div class="card" id="saldoBox">
-      <div class="shead"><b>Saldo <span id="saldoMini"></span></b><button type="button" id="saldoToggle" class="ghost">Minimize</button></div>
+      <div class="shead"><b>Saldo <span id="saldoMini"></span></b><button type="button" id="saldoToggle" class="ghost" aria-label="Tampilkan atau sembunyikan saldo" title="Sembunyikan saldo">☰</button></div>
       <div id="saldoBody">
         <div class="grid">
           <div class="cell"><small>Pemasukan</small><h2 id="sumIn" class="in">-</h2></div>
           <div class="cell"><small>Pengeluaran</small><h2 id="sumOut" class="out">-</h2></div>
-          <div class="cell"><small>Saldo</small><h2 id="sumBal">-</h2></div>
+          <div class="cell"><small>Saldo akhir bulan</small><h2 id="sumBal">-</h2></div>
         </div>
-        <div class="tw"><table class="tbl sm"><thead><tr><th>Nama</th><th class="r">Pemasukan</th><th class="r">Pengeluaran</th><th class="r">Saldo</th></tr></thead><tbody id="persons"></tbody></table></div>
+        <div class="tw"><table class="tbl sm"><thead><tr><th>Nama</th><th class="r">Awal</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th></tr></thead><tbody id="persons"></tbody></table></div>
       </div>
     </div>
     <form id="txForm" class="card">
@@ -111,20 +111,11 @@
       <ul id="invList"></ul></div>
   </div>
 <footer class="ver"><details>
-    <summary>Catatan Keuangan <b>v1.11</b> · ketuk untuk riwayat versi</summary>
+    <summary>Catatan Keuangan <b>v2.0</b></summary>
     <ul>
-      <li><b>v1.0</b> Versi awal: login 2 akun, catat pemasukan dan pengeluaran, ringkasan bulanan, grafik per kategori, hapus transaksi, sinkron realtime, format Rupiah.</li>
-      <li><b>v1.1</b> Edit transaksi, anggaran per kategori dengan peringatan, tren 6 bulan, menu Investasi (saham).</li>
-      <li><b>v1.2</b> Ikon aplikasi (tab browser dan layar utama): emas, dollar, bitcoin.</li>
-      <li><b>v1.3</b> Investasi multi-aset: saham Indonesia dan USA, emas, bitcoin, forex, deposito; kurs US$ dan grafik alokasi.</li>
-      <li><b>v1.4</b> Riwayat berbentuk tabel biru, Saldo per Orang (Nisa, Ipul, gabungan), pengaturan di config.js, pesan jelas jika config salah.</li>
-      <li><b>v1.5</b> Mode terang dan gelap.</li>
-      <li><b>v1.6</b> Riwayat versi di bagian bawah.</li>
-      <li><b>v1.7</b> Kategori Gift pada pengeluaran.</li>
-      <li><b>v1.8</b> Saldo bisa di-minimize, persentase di grafik pie, angka hijau/merah di grafik batang, riwayat hari ini dan per bulan.</li>
-      <li><b>v1.9</b> Tombol Ubah untuk deposito: nominal, bunga, dan jatuh tempo.</li>
-      <li><b>v1.10</b> Pilihan bank deposito: Aladin dan BCA.</li>
-      <li><b>v1.11</b> Harga pasar online kembali: emas, USD, minyak, Bitcoin, ADRO, AADI, PTRO, PTBA (versi sekarang).</li>
+      <li><b>v1.0</b> Versi awal: login, transaksi, ringkasan, grafik, sinkron realtime.</li>
+      <li><b>v1.1 - v1.11</b> Edit, anggaran, tren, investasi multi-aset, harga online, saldo per orang, mode gelap, ikon.</li>
+      <li><b>v2.0</b> Saldo terbawa antar bulan, tombol ☰, urutan pasar per jenis, BI Rate (versi sekarang).</li>
     </ul>
   </details></footer>
 </main>

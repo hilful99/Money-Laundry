@@ -64,3 +64,5 @@ label{display:block;font-size:.85rem;margin-top:6px}
 .seg{display:flex;gap:6px;margin:6px 0}
 .seg button{margin:0;background:var(--chip);color:var(--text)}
 .seg button.on{background:var(--pri);color:#fff}
+#saldoToggle{font-size:1.4rem;line-height:1}
+.tbl tr.grp2 td{background:var(--chip);font-weight:600;color:var(--pri);padding:4px 8px}

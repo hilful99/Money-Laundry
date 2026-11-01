@@ -43,7 +43,7 @@ const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Gift', 'Lainnya'],
   income: ['Gaji', 'Bonus', 'Lainnya']
 };
-let all = [], rows = [], hist = [], histMode = 'today', budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
+let all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'today', budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
 
 const t0 = new Date();
 $('month').value = `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}`;
@@ -84,32 +84,48 @@ $('loginForm').onsubmit = async e => {
 };
 $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
+// Ambil semua transaksi SEBELUM bulan terpilih (per halaman 1000 baris) untuk saldo awal bulan
+async function fetchOpening(start) {
+  const res = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('transactions').select('type,amount,created_by_email')
+      .lt('occurred_on', start).order('occurred_on').order('id').range(from, from + 999);
+    if (error) return { data: [], error };
+    res.push(...data);
+    if (data.length < 1000) return { data: res };
+  }
+}
+
 async function load() {
   const [y, m] = $('month').value.split('-').map(Number);
   const end = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
   const from = new Date(Date.UTC(y, m - 6, 1)).toISOString().slice(0, 10);
-  const [t, b, i, s] = await Promise.all([
+  const [t, b, i, s, o] = await Promise.all([
     sb.from('transactions').select('*').gte('occurred_on', from).lt('occurred_on', end)
       .order('occurred_on', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('budgets').select('*'),
     sb.from('investments').select('*').order('name'),
-    sb.from('settings').select('*')
+    sb.from('settings').select('*'),
+    fetchOpening(`${y}-${pad(m)}-01`)
   ]);
-  const err = t.error || b.error || i.error || s.error;
+  const err = t.error || b.error || i.error || s.error || o.error;
   if (err) { alert('Gagal memuat: ' + err.message + '\n(Sudah menjalankan setup2.sql dan setup3.sql?)'); return; }
   all = t.data; budgets = b.data; invs = i.data; usd = s.data.find(x => x.key === 'usd_idr')?.value || 16000;
+  opening = o.data; bi = s.data.find(x => x.key === 'bi_rate')?.value ?? null;
   rows = all.filter(r => r.occurred_on.slice(0, 7) === $('month').value);
-  renderTx(); renderTrend(); renderBudget(); renderInv(); loadHistory();
+  renderTx(); renderTrend(); renderBudget(); renderInv(); renderMarket(); loadHistory();
 }
 
 const sum = (a, f) => a.filter(f).reduce((s, r) => s + r.amount, 0);
 
 function renderTx() {
   const inc = sum(rows, r => r.type === 'income'), out = sum(rows, r => r.type === 'expense');
-  $('sumIn').textContent = rp(inc); $('sumOut').textContent = rp(out); $('sumBal').textContent = rp(inc - out); $('saldoMini').textContent = '· ' + rp(inc - out);
-    const names = [...new Set([...Object.values(USERS), ...rows.map(who)])];
-  const prow = (n, i, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(n)}</td><td class="r in">${rp(i)}</td><td class="r out">${rp(o)}</td><td class="r"><b>${rp(i - o)}</b></td></tr>`;
-  $('persons').innerHTML = names.map(n => { const a = rows.filter(r => who(r) === n); return prow(n, sum(a, r => r.type === 'income'), sum(a, r => r.type === 'expense')); }).join('') + prow('Gabungan', inc, out, 'tot');
+  const openOf = f => sum(opening, r => r.type === 'income' && f(r)) - sum(opening, r => r.type === 'expense' && f(r));
+  const bal = openOf(() => true) + inc - out;
+  $('sumIn').textContent = rp(inc); $('sumOut').textContent = rp(out); $('sumBal').textContent = rp(bal); $('saldoMini').textContent = '· ' + rp(bal);
+  const names = [...new Set([...Object.values(USERS), ...rows.map(who), ...opening.map(who)])];
+  const prow = (n, o0, i, o, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${esc(n)}</td><td class="r">${rp(o0)}</td><td class="r in">${rp(i)}</td><td class="r out">${rp(o)}</td><td class="r"><b>${rp(o0 + i - o)}</b></td></tr>`;
+  $('persons').innerHTML = names.map(n => { const a = rows.filter(r => who(r) === n); return prow(n, openOf(r => who(r) === n), sum(a, r => r.type === 'income'), sum(a, r => r.type === 'expense')); }).join('') + prow('Gabungan', openOf(() => true), inc, out, 'tot');
   const by = {};
   rows.filter(r => r.type === 'expense').forEach(r => by[r.category] = (by[r.category] || 0) + r.amount);
   if (chart) chart.destroy();
@@ -143,7 +159,7 @@ function setHist(m) {
 $('hToday').onclick = () => setHist('today'); $('hMonth').onclick = () => setHist('month'); $('hmonth').onchange = loadHistory;
 
 function setSaldo(min) {
-  $('saldoBody').hidden = min; $('saldoToggle').textContent = min ? 'Tampilkan' : 'Minimize';
+  $('saldoBody').hidden = min; $('saldoToggle').title = min ? 'Tampilkan saldo' : 'Sembunyikan saldo';
   try { localStorage.setItem('saldoMin', min ? '1' : '0'); } catch (e) {}
 }
 $('saldoToggle').onclick = () => setSaldo(!$('saldoBody').hidden);
@@ -333,17 +349,31 @@ $('invForm').onsubmit = async e => {
 };
 
 
-const MK = [['gold', 'Emas spot (US$/oz)', 'USD'], ['usd', 'USD/IDR', 'IDR'], ['oil', 'Minyak WTI (US$/barel)', 'USD'], ['brent', 'Minyak Brent (US$/barel)', 'USD'], ['btc', 'Bitcoin (US$)', 'USD'],
-  ['ADRO', 'ADRO (Alamtri Resources)', 'IDR'], ['AADI', 'AADI (Adaro Andalan)', 'IDR'], ['PTRO', 'PTRO (Petrosea)', 'IDR'], ['PTBA', 'PTBA (Bukit Asam)', 'IDR']];
+const MK = [['#', 'Saham Indonesia'], ['ADRO', 'ADRO (Alamtri Resources)', 'IDR'], ['AADI', 'AADI (Adaro Andalan)', 'IDR'], ['PTRO', 'PTRO (Petrosea)', 'IDR'], ['PTBA', 'PTBA (Bukit Asam)', 'IDR'],
+  ['#', 'Emas'], ['gold', 'Emas spot (US$/oz)', 'USD'],
+  ['#', 'Bitcoin'], ['btc', 'Bitcoin (US$)', 'USD'],
+  ['#', 'Forex'], ['usd', 'USD/IDR', 'IDR'],
+  ['#', 'Minyak'], ['oil', 'Minyak WTI (US$/barel)', 'USD'], ['brent', 'Minyak Brent (US$/barel)', 'USD']];
+let mktMsg = '';
 function renderMarket(info) {
+  if (info !== undefined) mktMsg = info;
   $('market').innerHTML = MK.map(([k, n, c]) => {
+    if (k === '#') return `<tr class="grp2"><td colspan="3">${n}</td></tr>`;
     const p = live[k];
     if (!p || p.error) return `<tr><td>${n}</td><td class="r" colspan="2"><small>tidak tersedia</small></td></tr>`;
     const ch = p.prev ? (p.price / p.prev - 1) * 100 : null;
-    return `<tr><td>${n}</td><td class="r">${fmt(p.price, c)}</td><td class="r ${ch >= 0 ? 'in' : 'out'}">${ch === null ? '-' : (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'}</td></tr>`;
-  }).join('') + (gramIDR() ? `<tr><td>Emas spot per gram</td><td class="r">${rp(gramIDR())}</td><td></td></tr>` : '');
-  $('mktInfo').textContent = info;
+    return `<tr><td>${n}</td><td class="r">${fmt(p.price, c)}</td><td class="r ${ch >= 0 ? 'in' : 'out'}">${ch === null ? '-' : (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'}</td></tr>`
+      + (k === 'gold' && gramIDR() ? `<tr><td>Emas spot per gram</td><td class="r">${rp(gramIDR())}</td><td></td></tr>` : '');
+  }).join('') + `<tr class="grp2"><td colspan="3">Suku bunga</td></tr><tr><td>BI Rate (diisi manual)</td><td class="r">${bi == null ? '-' : bi.toFixed(2).replace('.', ',') + '%'}</td><td class="r acts"><button type="button">Ubah</button></td></tr>`;
+  $('mktInfo').textContent = mktMsg;
 }
+$('market').onclick = async e => {
+  if (!e.target.closest('button')) return;
+  const v = parseFloat(String(prompt('BI Rate (% per tahun), contoh 5.75:', bi ?? '')).replace(',', '.'));
+  if (!(v >= 0)) return;
+  const { error } = await sb.from('settings').upsert({ key: 'bi_rate', value: v });
+  if (error) alert(error.message); else load();
+};
 // Cadangan langsung dari browser (USD, emas, Bitcoin) bila server harga belum aktif
 async function directPrices() {
   const o = {};
