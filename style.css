@@ -73,3 +73,12 @@ label{display:block;font-size:.85rem;margin-top:6px}
 .gact{white-space:nowrap}
 .gact button{width:auto;margin:0 2px;padding:2px 8px;background:none;color:var(--pri);font-size:.85rem}
 .gact button.x{color:var(--out);font-size:1.1rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chips button{width:auto;margin:0;padding:6px 10px;background:var(--chip);color:var(--text);font-size:.9rem}
+.chips.icons button{font-size:1.6rem;line-height:1;padding:6px 12px;border:2px solid transparent}
+.chips.icons button.on{border-color:var(--pri);background:var(--zebra)}
+.chk{display:flex;align-items:center;gap:6px;margin:8px 0}
+.chk input{width:auto;margin:0}
+.goal{padding:10px;border:1px solid var(--line);border-radius:10px}
+.goal.done{border-color:var(--in);background:var(--zebra)}
+.gi{font-size:1.3rem}

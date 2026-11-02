@@ -43,7 +43,7 @@ const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Gift', 'Lainnya'],
   income: ['Gaji', 'Bonus', 'Lainnya']
 };
-let goals = [], goalErr = '', all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'day', dayTouched = false, budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
+let goals = [], goalErr = '', allTx = [], gicon = '💰', all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'day', dayTouched = false, budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
 
 const t0 = new Date();
 $('month').value = `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}`;
@@ -85,12 +85,12 @@ $('loginForm').onsubmit = async e => {
 };
 $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
-// Ambil semua transaksi SEBELUM bulan terpilih (per halaman 1000 baris) untuk saldo awal bulan
-async function fetchOpening(start) {
+// Ambil semua transaksi (per halaman 1000 baris): untuk saldo awal bulan dan saldo total di menu Goal
+async function fetchAllTx() {
   const res = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from('transactions').select('type,amount,created_by_email')
-      .lt('occurred_on', start).order('occurred_on').order('id').range(from, from + 999);
+    const { data, error } = await sb.from('transactions').select('type,amount,created_by_email,occurred_on')
+      .order('occurred_on').order('id').range(from, from + 999);
     if (error) return { data: [], error };
     res.push(...data);
     if (data.length < 1000) return { data: res };
@@ -107,14 +107,14 @@ async function load() {
     sb.from('budgets').select('*'),
     sb.from('investments').select('*').order('name'),
     sb.from('settings').select('*'),
-    fetchOpening(`${y}-${pad(m)}-01`),
+    fetchAllTx(),
     sb.from('goals').select('*').order('created_at')
   ]);
   const err = t.error || b.error || i.error || s.error || o.error;
   if (err) { alert('Gagal memuat: ' + err.message + '\n(Sudah menjalankan setup2.sql dan setup3.sql?)'); return; }
   all = t.data; budgets = b.data; invs = i.data; usd = s.data.find(x => x.key === 'usd_idr')?.value || 16000;
   goals = g.error ? [] : g.data; goalErr = g.error ? g.error.message : '';
-  opening = o.data; bi = s.data.find(x => x.key === 'bi_rate')?.value ?? null;
+  allTx = o.data; opening = allTx.filter(r => r.occurred_on < `${y}-${pad(m)}-01`); bi = s.data.find(x => x.key === 'bi_rate')?.value ?? null;
   rows = all.filter(r => r.occurred_on.slice(0, 7) === $('month').value);
   renderTx(); renderTrend(); renderBudget(); renderInv(); renderMarket(); renderGoals(); if (!dayTouched) $('hday').value = nowStr(); loadHistory();
 }
@@ -437,34 +437,49 @@ async function fetchPrices() {
     live = await directPrices();
     info = 'Server harga belum aktif (' + e.message + '): hanya USD, emas, dan Bitcoin yang tampil. Saham dan minyak butuh file api/prices.js di GitHub.';
   }
-  renderMarket(info); renderInv();
+  renderMarket(info); renderInv(); renderGoals();
 }
 $('mktBtn').onclick = fetchPrices;
 setInterval(() => { if (!document.hidden && !$('app').hidden) fetchPrices(); }, 60000);
 
 function renderGoals() {
+  const saldoOf = f => sum(allTx, r => r.type === 'income' && f(r)) - sum(allTx, r => r.type === 'expense' && f(r));
+  const invTotal = invs.reduce((s, i) => s + calc(i).val, 0), cash = saldoOf(() => true), total = cash + invTotal;
+  const names = [...new Set([...Object.values(USERS), ...allTx.map(who)])];
+  $('goalSum').innerHTML = names.map(n => `<tr><td>Saldo ${esc(n)}</td><td class="r">${rp(saldoOf(r => who(r) === n))}</td></tr>`).join('')
+    + `<tr><td>Saldo investasi</td><td class="r">${rp(invTotal)}</td></tr><tr class="tot"><td>Total aset gabungan</td><td class="r">${rp(total)}</td></tr>`;
   if (goalErr) { $('goalList').innerHTML = `<small>Tabel goals belum siap (${esc(goalErr)}). Jalankan setup4.sql di Supabase.</small>`; return; }
   const today = new Date(nowStr());
   $('goalList').innerHTML = goals.map(g => {
-    const pct = Math.min(100, Math.round(g.saved_amount / g.target_amount * 100)), sisa = Math.max(0, g.target_amount - g.saved_amount), done = sisa === 0;
-    let info = done ? '✔ Tercapai' : `Sisa ${rp(sisa)}`;
+    const saved = g.use_total ? total : g.saved_amount;
+    const pct = Math.max(0, Math.min(100, Math.round(saved / g.target_amount * 100))), sisa = Math.max(0, g.target_amount - saved), done = sisa === 0;
+    let info = done ? '🎉 Tercapai!' : `Sisa ${rp(sisa)}`;
     if (g.deadline) {
       const days = Math.ceil((new Date(g.deadline) - today) / 864e5);
       if (done) info += ` · tenggat ${g.deadline}`;
       else if (days < 0) info += ` · lewat tenggat ${g.deadline}`;
       else info += ` · tenggat ${g.deadline} (${days} hari) · perlu ${rp(Math.ceil(sisa / Math.max(1, Math.ceil(days / 30))))}/bulan`;
     }
-    return `<div class="bud"><div class="shead"><b>${esc(g.name)}</b><span class="gact"><button data-act="add" data-id="${g.id}">+ Dana</button><button data-act="ed" data-id="${g.id}">Ubah</button><button class="x" data-act="del" data-id="${g.id}">×</button></span></div>
+    return `<div class="bud goal${done ? ' done' : ''}"><div class="shead"><b><span class="gi">${g.icon || '💰'}</span> ${esc(g.name)}</b><span class="gact">${g.use_total ? '' : `<button data-act="add" data-id="${g.id}">+ Dana</button>`}<button data-act="ed" data-id="${g.id}">Ubah</button><button data-act="mode" data-id="${g.id}" title="Ganti sumber dana: otomatis (total aset) atau manual">Sumber</button><button class="x" data-act="del" data-id="${g.id}">×</button></span></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <small>${rp(g.saved_amount)} dari ${rp(g.target_amount)} · ${pct}%</small><br><small>${info}</small></div>`;
+      <small>${rp(saved)} dari ${rp(g.target_amount)} · ${pct}% · ${g.use_total ? 'otomatis dari total aset' : 'manual'}</small><br><small>${info}</small></div>`;
   }).join('') || '<small>Belum ada goal. Tambahkan target pertama Anda di atas.</small>';
 }
+function setIcon(i) { gicon = i; document.querySelectorAll('#gicons button').forEach(b => b.classList.toggle('on', b.dataset.i === i)); }
+setIcon(gicon);
+$('gpreset').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.p) $('gname').value = b.dataset.p; else $('gname').focus();
+  if (b.dataset.i) setIcon(b.dataset.i);
+};
+$('gicons').onclick = e => { const b = e.target.closest('button'); if (b) setIcon(b.dataset.i); };
+$('guse').onchange = () => { $('gsaved').hidden = $('guse').checked; };
 $('goalForm').onsubmit = async e => {
   e.preventDefault();
   const { error } = await sb.from('goals').insert({ name: $('gname').value.trim(), target_amount: parseInt($('gtarget').value, 10),
-    saved_amount: parseInt($('gsaved').value, 10) || 0, deadline: $('gdate').value || null });
-  if (error) { alert(error.message); return; }
-  e.target.reset(); load();
+    saved_amount: $('guse').checked ? 0 : (parseInt($('gsaved').value, 10) || 0), deadline: $('gdate').value || null, icon: gicon, use_total: $('guse').checked });
+  if (error) { alert(error.message + '\n(Sudah menjalankan setup5.sql?)'); return; }
+  e.target.reset(); $('gsaved').hidden = $('guse').checked; setIcon('💰'); load();
 };
 $('goalList').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -473,6 +488,8 @@ $('goalList').onclick = async e => {
   if (b.dataset.act === 'del') {
     if (!confirm('Hapus goal ' + g.name + '?')) return;
     ({ error } = await sb.from('goals').delete().eq('id', g.id));
+  } else if (b.dataset.act === 'mode') {
+    ({ error } = await sb.from('goals').update({ use_total: !g.use_total }).eq('id', g.id));
   } else if (b.dataset.act === 'add') {
     const v = parseInt(prompt('Tambah dana ke "' + g.name + '" (Rp). Isi angka negatif untuk menarik:', ''), 10);
     if (!v) return;

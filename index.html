@@ -116,11 +116,21 @@
       <ul id="invList"></ul></div>
   </div>
 <div id="tab-goal" hidden>
+    <div class="card"><h3>Total Aset Gabungan</h3>
+      <div class="tw"><table class="tbl sm"><thead><tr><th>Sumber</th><th class="r">Nilai</th></tr></thead><tbody id="goalSum"></tbody></table></div>
+      <small>Saldo kas Nisa dan Ipul (semua transaksi sampai sekarang) ditambah nilai investasi saat ini.</small></div>
     <form id="goalForm" class="card">
       <h3>Tambah Goal</h3>
-      <input id="gname" type="text" placeholder="Nama goal (mis. Dana darurat)" required>
+      <div class="chips" id="gpreset">
+        <button type="button" data-p="Rumah" data-i="🏠">🏠 Rumah</button><button type="button" data-p="Haji" data-i="🕋">🕋 Haji</button><button type="button" data-p="Umroh" data-i="🕋">🕋 Umroh</button>
+        <button type="button" data-p="Dana Darurat" data-i="💰">💰 Dana Darurat</button><button type="button" data-p="Mobil" data-i="🚗">🚗 Mobil</button><button type="button">✏️ Lainnya</button>
+      </div>
+      <input id="gname" type="text" placeholder="Nama goal (pilih di atas atau ketik sendiri)" required>
+      <small>Pilih gambar:</small>
+      <div class="chips icons" id="gicons"><button type="button" data-i="🏠">🏠</button><button type="button" data-i="🕋">🕋</button><button type="button" data-i="🚗">🚗</button><button type="button" data-i="💰">💰</button></div>
       <input id="gtarget" type="number" min="1" inputmode="numeric" placeholder="Target (Rp)" required>
-      <input id="gsaved" type="number" min="0" inputmode="numeric" placeholder="Dana terkumpul saat ini (Rp, opsional)">
+      <label class="chk"><input id="guse" type="checkbox" checked> Pakai total aset gabungan (saldo Nisa + Ipul + investasi)</label>
+      <input id="gsaved" type="number" min="0" inputmode="numeric" placeholder="Dana terkumpul saat ini (Rp)" hidden>
       <label>Tenggat (opsional) <input id="gdate" type="date"></label>
       <button>Simpan</button>
     </form>
@@ -128,13 +138,12 @@
   </div>
 
   <footer class="ver"><details>
-    <summary>Catatan Keuangan <b>v2.2</b></summary>
+    <summary>Catatan Keuangan <b>v2.3</b></summary>
     <ul>
       <li><b>v1.0</b> Versi awal: login, transaksi, ringkasan, grafik, sinkron realtime.</li>
       <li><b>v1.1 - v1.11</b> Edit, anggaran, tren, investasi multi-aset, harga online, saldo per orang, mode gelap, ikon.</li>
-      <li><b>v2.0</b> Saldo terbawa antar bulan, tombol ☰, urutan pasar per jenis, BI Rate.</li>
-      <li><b>v2.1</b> Riwayat harian dengan kalender, pie ikut filter, anggaran otomatis rata-rata 3 bulan, forex lengkap, BI Rate online.</li>
-      <li><b>v2.2</b> Rata-rata anggaran hanya dari bulan yang ada transaksinya, menu Goal, loading saat login (versi sekarang).</li>
+      <li><b>v2.0 - v2.2</b> Saldo terbawa antar bulan, forex dan BI Rate, riwayat harian, anggaran otomatis, menu Goal, loading login.</li>
+      <li><b>v2.3</b> Goal dengan total aset gabungan (saldo + investasi) dan pilihan gambar (versi sekarang).</li>
     </ul>
   </details></footer>
 </main>
