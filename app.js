@@ -43,7 +43,7 @@ const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Gift', 'Lainnya'],
   income: ['Gaji', 'Bonus', 'Lainnya']
 };
-let all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'day', dayTouched = false, budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
+let goals = [], goalErr = '', all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'day', dayTouched = false, budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
 
 const t0 = new Date();
 $('month').value = `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}`;
@@ -61,16 +61,16 @@ $('month').onchange = load;
 $('tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['tx', 'bud', 'inv'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
+  ['tx', 'bud', 'inv', 'goal'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
 };
 
 async function show() {
   const { data: { session } } = await sb.auth.getSession();
-  $('login').hidden = !!session;
-  $('app').hidden = !session;
-  if (!session) return;
+  if (!session) { $('boot').hidden = true; $('login').hidden = false; $('app').hidden = true; return; }
+  $('login').hidden = true; $('boot').hidden = false;
   $('who').textContent = session.user.email;
-  load(); fetchPrices();
+  await load(); fetchPrices();
+  $('boot').hidden = true; $('app').hidden = false;
   if (!subscribed) {
     subscribed = true;
     sb.channel('all').on('postgres_changes', { event: '*', schema: 'public' }, load).subscribe();
@@ -78,9 +78,10 @@ async function show() {
 }
 $('loginForm').onsubmit = async e => {
   e.preventDefault();
+  const btn = $('loginBtn'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Memproses...'; $('loginErr').textContent = '';
   const { error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('password').value });
-  $('loginErr').textContent = error ? 'Login gagal: ' + error.message : '';
-  if (!error) show();
+  if (error) { $('loginErr').textContent = 'Login gagal: ' + error.message; btn.disabled = false; btn.textContent = 'Masuk'; return; }
+  await show(); btn.disabled = false; btn.textContent = 'Masuk';
 };
 $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
@@ -100,20 +101,22 @@ async function load() {
   const [y, m] = $('month').value.split('-').map(Number);
   const end = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
   const from = new Date(Date.UTC(y, m - 6, 1)).toISOString().slice(0, 10);
-  const [t, b, i, s, o] = await Promise.all([
+  const [t, b, i, s, o, g] = await Promise.all([
     sb.from('transactions').select('*').gte('occurred_on', from).lt('occurred_on', end)
       .order('occurred_on', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('budgets').select('*'),
     sb.from('investments').select('*').order('name'),
     sb.from('settings').select('*'),
-    fetchOpening(`${y}-${pad(m)}-01`)
+    fetchOpening(`${y}-${pad(m)}-01`),
+    sb.from('goals').select('*').order('created_at')
   ]);
   const err = t.error || b.error || i.error || s.error || o.error;
   if (err) { alert('Gagal memuat: ' + err.message + '\n(Sudah menjalankan setup2.sql dan setup3.sql?)'); return; }
   all = t.data; budgets = b.data; invs = i.data; usd = s.data.find(x => x.key === 'usd_idr')?.value || 16000;
+  goals = g.error ? [] : g.data; goalErr = g.error ? g.error.message : '';
   opening = o.data; bi = s.data.find(x => x.key === 'bi_rate')?.value ?? null;
   rows = all.filter(r => r.occurred_on.slice(0, 7) === $('month').value);
-  renderTx(); renderTrend(); renderBudget(); renderInv(); renderMarket(); if (!dayTouched) $('hday').value = nowStr(); loadHistory();
+  renderTx(); renderTrend(); renderBudget(); renderInv(); renderMarket(); renderGoals(); if (!dayTouched) $('hday').value = nowStr(); loadHistory();
 }
 
 const sum = (a, f) => a.filter(f).reduce((s, r) => s + r.amount, 0);
@@ -214,18 +217,23 @@ function renderTrend() {
       plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${rp(c.parsed.y)}` } } } } });
 }
 
-function avg3(c) {
-  const [y, m] = $('month').value.split('-').map(Number); let t = 0;
+// Bulan (dari 3 bulan sebelum bulan terpilih) yang punya transaksi; bulan kosong tidak ikut dirata-rata
+function avgKeys() {
+  const [y, m] = $('month').value.split('-').map(Number), ks = [];
   for (let k = 1; k <= 3; k++) {
     const key = new Date(Date.UTC(y, m - 1 - k, 1)).toISOString().slice(0, 7);
-    t += sum(all, r => r.type === 'expense' && r.category === c && r.occurred_on.slice(0, 7) === key);
+    if (all.some(r => r.occurred_on.slice(0, 7) === key)) ks.push(key);
   }
-  return Math.round(t / 3);
+  return ks;
+}
+function avgOf(c, ks) {
+  return ks.length ? Math.round(sum(all, r => r.type === 'expense' && r.category === c && ks.includes(r.occurred_on.slice(0, 7))) / ks.length) : 0;
 }
 function renderBudget() {
   let warn = '', totAvg = 0;
+  const ks = avgKeys(), n = ks.length;
   const items = CATS.expense.map(c => {
-    const manual = budgets.find(b => b.category === c)?.amount || 0, av = avg3(c), lim = manual || av;
+    const manual = budgets.find(b => b.category === c)?.amount || 0, av = avgOf(c, ks), lim = manual || av;
     totAvg += av;
     const sp = sum(rows, r => r.type === 'expense' && r.category === c);
     const pct = lim ? Math.round(sp / lim * 100) : 0, cls = pct > 100 ? 'over' : pct >= 80 ? 'warn' : '';
@@ -234,9 +242,11 @@ function renderBudget() {
     return `<div class="bud"><div class="bl"><b>${c}</b><span><small>${rp(sp)} / </small>
       <input type="number" min="0" data-cat="${c}" value="${manual || ''}" placeholder="${av ? 'Auto ' + short(av) : 'Batas Rp'}"></span></div>
       ${lim ? `<div class="bar"><i class="${cls}" style="width:${Math.min(pct, 100)}%"></i></div>` : ''}
-      <small>${lim ? pct + '% terpakai · ' : ''}Rata-rata 3 bulan: ${rp(av)}${!manual && av ? ' · batas otomatis' : ''}</small></div>`;
+      <small>${lim ? pct + '% terpakai · ' : ''}Rata-rata ${n} bulan: ${rp(av)}${!manual && av ? ' · batas otomatis' : ''}</small></div>`;
   });
-  $('budList').innerHTML = `<small>Total rata-rata pengeluaran 3 bulan sebelumnya: <b>${rp(totAvg)}</b> per bulan</small>` + items.join('');
+  $('budList').innerHTML = (n
+    ? `<small>Total rata-rata pengeluaran per bulan: <b>${rp(totAvg)}</b> (dari ${n} bulan sebelumnya yang ada transaksinya)</small>`
+    : '<small>Belum ada transaksi di 3 bulan sebelumnya, batas otomatis belum tersedia.</small>') + items.join('');
   $('warn').innerHTML = warn;
 }
 $('budList').onchange = async e => {
@@ -431,5 +441,48 @@ async function fetchPrices() {
 }
 $('mktBtn').onclick = fetchPrices;
 setInterval(() => { if (!document.hidden && !$('app').hidden) fetchPrices(); }, 60000);
+
+function renderGoals() {
+  if (goalErr) { $('goalList').innerHTML = `<small>Tabel goals belum siap (${esc(goalErr)}). Jalankan setup4.sql di Supabase.</small>`; return; }
+  const today = new Date(nowStr());
+  $('goalList').innerHTML = goals.map(g => {
+    const pct = Math.min(100, Math.round(g.saved_amount / g.target_amount * 100)), sisa = Math.max(0, g.target_amount - g.saved_amount), done = sisa === 0;
+    let info = done ? '✔ Tercapai' : `Sisa ${rp(sisa)}`;
+    if (g.deadline) {
+      const days = Math.ceil((new Date(g.deadline) - today) / 864e5);
+      if (done) info += ` · tenggat ${g.deadline}`;
+      else if (days < 0) info += ` · lewat tenggat ${g.deadline}`;
+      else info += ` · tenggat ${g.deadline} (${days} hari) · perlu ${rp(Math.ceil(sisa / Math.max(1, Math.ceil(days / 30))))}/bulan`;
+    }
+    return `<div class="bud"><div class="shead"><b>${esc(g.name)}</b><span class="gact"><button data-act="add" data-id="${g.id}">+ Dana</button><button data-act="ed" data-id="${g.id}">Ubah</button><button class="x" data-act="del" data-id="${g.id}">×</button></span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <small>${rp(g.saved_amount)} dari ${rp(g.target_amount)} · ${pct}%</small><br><small>${info}</small></div>`;
+  }).join('') || '<small>Belum ada goal. Tambahkan target pertama Anda di atas.</small>';
+}
+$('goalForm').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.from('goals').insert({ name: $('gname').value.trim(), target_amount: parseInt($('gtarget').value, 10),
+    saved_amount: parseInt($('gsaved').value, 10) || 0, deadline: $('gdate').value || null });
+  if (error) { alert(error.message); return; }
+  e.target.reset(); load();
+};
+$('goalList').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const g = goals.find(x => x.id === b.dataset.id); if (!g) return;
+  let error;
+  if (b.dataset.act === 'del') {
+    if (!confirm('Hapus goal ' + g.name + '?')) return;
+    ({ error } = await sb.from('goals').delete().eq('id', g.id));
+  } else if (b.dataset.act === 'add') {
+    const v = parseInt(prompt('Tambah dana ke "' + g.name + '" (Rp). Isi angka negatif untuk menarik:', ''), 10);
+    if (!v) return;
+    ({ error } = await sb.from('goals').update({ saved_amount: Math.max(0, g.saved_amount + v) }).eq('id', g.id));
+  } else {
+    const n = prompt('Nama goal:', g.name), t = parseInt(prompt('Target (Rp):', g.target_amount), 10), d = prompt('Tenggat (TTTT-BB-HH, kosongkan bila tidak ada):', g.deadline || '');
+    if (!n || !(t > 0) || (d && !/^\d{4}-\d{2}-\d{2}$/.test(d))) { alert('Data tidak valid, perubahan dibatalkan.'); return; }
+    ({ error } = await sb.from('goals').update({ name: n.trim(), target_amount: t, deadline: d || null }).eq('id', g.id));
+  }
+  if (error) alert(error.message); else load();
+};
 
 show();

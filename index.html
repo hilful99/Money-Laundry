@@ -14,12 +14,13 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body>
+<div id="boot" class="boot"><span class="spin"></span> Memuat...</div>
 <section id="login" class="card narrow" hidden>
   <h1>Catatan Keuangan</h1>
   <form id="loginForm">
     <input id="email" type="email" placeholder="Email" required>
     <input id="password" type="password" placeholder="Password" required>
-    <button>Masuk</button>
+    <button id="loginBtn">Masuk</button>
     <p id="loginErr" class="err"></p>
   </form>
 </section>
@@ -33,6 +34,7 @@
     <button data-tab="tx" class="on">Transaksi</button>
     <button data-tab="bud">Anggaran</button>
     <button data-tab="inv">Investasi</button>
+    <button data-tab="goal">Goal</button>
   </nav>
 
   <div id="tab-tx">
@@ -113,13 +115,26 @@
       <small>Harga sekarang diisi manual (ketuk "Harga"). Aset US$ dikonversi dengan kurs di atas, selisih kurs belum dihitung terpisah. Bunga deposito adalah estimasi.</small>
       <ul id="invList"></ul></div>
   </div>
-<footer class="ver"><details>
-    <summary>Catatan Keuangan <b>v2.1</b></summary>
+<div id="tab-goal" hidden>
+    <form id="goalForm" class="card">
+      <h3>Tambah Goal</h3>
+      <input id="gname" type="text" placeholder="Nama goal (mis. Dana darurat)" required>
+      <input id="gtarget" type="number" min="1" inputmode="numeric" placeholder="Target (Rp)" required>
+      <input id="gsaved" type="number" min="0" inputmode="numeric" placeholder="Dana terkumpul saat ini (Rp, opsional)">
+      <label>Tenggat (opsional) <input id="gdate" type="date"></label>
+      <button>Simpan</button>
+    </form>
+    <div class="card"><h3>Goal Saya</h3><div id="goalList"></div></div>
+  </div>
+
+  <footer class="ver"><details>
+    <summary>Catatan Keuangan <b>v2.2</b></summary>
     <ul>
       <li><b>v1.0</b> Versi awal: login, transaksi, ringkasan, grafik, sinkron realtime.</li>
       <li><b>v1.1 - v1.11</b> Edit, anggaran, tren, investasi multi-aset, harga online, saldo per orang, mode gelap, ikon.</li>
       <li><b>v2.0</b> Saldo terbawa antar bulan, tombol ☰, urutan pasar per jenis, BI Rate.</li>
-      <li><b>v2.1</b> Riwayat harian dengan kalender, pie ikut filter, anggaran otomatis rata-rata 3 bulan, forex lengkap, BI Rate online (versi sekarang).</li>
+      <li><b>v2.1</b> Riwayat harian dengan kalender, pie ikut filter, anggaran otomatis rata-rata 3 bulan, forex lengkap, BI Rate online.</li>
+      <li><b>v2.2</b> Rata-rata anggaran hanya dari bulan yang ada transaksinya, menu Goal, loading saat login (versi sekarang).</li>
     </ul>
   </details></footer>
 </main>

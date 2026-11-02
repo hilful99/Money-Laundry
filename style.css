@@ -67,3 +67,9 @@ label{display:block;font-size:.85rem;margin-top:6px}
 #saldoToggle{font-size:1.4rem;line-height:1}
 .tbl tr.grp2 td{background:var(--chip);font-weight:600;color:var(--pri);padding:4px 8px}
 #mktToggle{font-size:1.4rem;line-height:1}
+.boot{text-align:center;padding:30vh 0;color:var(--muted)}
+.spin{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.gact{white-space:nowrap}
+.gact button{width:auto;margin:0 2px;padding:2px 8px;background:none;color:var(--pri);font-size:.85rem}
+.gact button.x{color:var(--out);font-size:1.1rem}
