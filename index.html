@@ -34,7 +34,7 @@
     <button data-tab="tx" class="on">Transaksi</button>
     <button data-tab="bud">Anggaran</button>
     <button data-tab="inv">Investasi</button>
-    <button data-tab="goal">Goal</button>
+    <button data-tab="goal">Goal Kita</button>
   </nav>
 
   <div id="tab-tx">
@@ -54,7 +54,7 @@
     <form id="txForm" class="card">
       <h3 id="formTitle">Tambah Transaksi</h3>
       <select id="type"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
-      <input id="amount" type="number" inputmode="numeric" min="1" placeholder="Jumlah (Rp)" required>
+      <input id="amount" type="text" inputmode="numeric" placeholder="Jumlah (Rp), contoh 1.500.000" required>
       <select id="category"></select>
       <input id="note" type="text" placeholder="Catatan (opsional)">
       <input id="date" type="date" required>
@@ -89,7 +89,7 @@
       <div class="card"><small>Nilai Kini</small><h2 id="invVal">-</h2></div>
       <div class="card"><small>Untung/Rugi</small><h2 id="invPL">-</h2></div>
     </div>
-    <div class="card row"><label>Kurs US$ (Rp) <input id="usdIn" type="number" step="any" inputmode="decimal"></label><button id="usdSave" style="width:auto">Simpan</button></div>
+    <div class="card row"><label>Kurs US$ (Rp) <input id="usdIn" type="text" inputmode="decimal"></label><button id="usdSave" style="width:auto">Simpan</button></div>
     <form id="invForm" class="card">
       <h3>Tambah Aset</h3>
       <select id="itype">
@@ -99,14 +99,14 @@
       </select>
       <input id="iname" type="text" required>
       <datalist id="banks"><option value="Aladin"><option value="BCA"></datalist>
-      <input id="iqty" type="number" min="0" step="any" inputmode="decimal" required>
-      <input id="iavg" type="number" min="0" step="any" inputmode="decimal" required>
-      <input id="ilast" type="number" min="0" step="any" inputmode="decimal" required>
+      <input id="iqty" type="text" inputmode="decimal" required>
+      <input id="iavg" type="text" inputmode="decimal" required>
+      <input id="ilast" type="text" inputmode="decimal" required>
       <select id="icur" hidden><option value="USD">Harga dalam US$</option><option value="IDR">Harga dalam Rupiah</option></select>
       <div id="idep" hidden>
         <label>Tanggal mulai <input id="istart" type="date"></label>
         <label>Jatuh tempo <input id="iend" type="date"></label>
-        <label>Pajak bunga (%) <input id="itax" type="number" min="0" step="any" value="20"></label>
+        <label>Pajak bunga (%) <input id="itax" type="text" inputmode="decimal" value="20"></label>
       </div>
       <button>Simpan</button>
     </form>
@@ -116,35 +116,41 @@
       <ul id="invList"></ul></div>
   </div>
 <div id="tab-goal" hidden>
+    <div class="card love"><div class="lh">💕 Impian Kita</div><div id="loveNames"></div><small id="lovePhrase"></small></div>
     <div class="card"><div class="shead"><h3>Total Aset Gabungan <span id="goalMini"></span></h3><button type="button" id="goalToggle" class="ghost" aria-label="Tampilkan atau sembunyikan total aset" title="Sembunyikan total aset">☰</button></div>
       <div id="goalBody"><div class="tw"><table class="tbl sm"><thead><tr><th>Sumber</th><th class="r">Nilai</th></tr></thead><tbody id="goalSum"></tbody></table></div>
       <small>Saldo kas Nisa dan Ipul (semua transaksi sampai sekarang) ditambah nilai investasi saat ini.</small></div></div>
     <form id="goalForm" class="card">
       <h3>Tambah Goal</h3>
+      <div class="seg" id="gkind"><button type="button" data-k="kita" class="on">Goal Kita</button><button type="button" data-k="dekat">Target Waktu Dekat</button></div>
       <div class="chips" id="gpreset">
         <button type="button" data-p="Rumah" data-i="🏠">🏠 Rumah</button><button type="button" data-p="Haji" data-i="🕋">🕋 Haji</button><button type="button" data-p="Umroh" data-i="🕋">🕋 Umroh</button>
         <button type="button" data-p="Dana Darurat" data-i="💰">💰 Dana Darurat</button><button type="button" data-p="Mobil" data-i="🚗">🚗 Mobil</button><button type="button">✏️ Lainnya</button>
       </div>
+      <div class="chips" id="gpreset2" hidden>
+        <button type="button" data-p="Anniversary" data-i="💝">💝 Anniversary</button><button type="button" data-p="Kado" data-i="🎁">🎁 Kado</button><button type="button" data-p="Liburan Berdua" data-i="✈️">✈️ Liburan Berdua</button><button type="button">✏️ Lainnya</button>
+      </div>
       <input id="gname" type="text" placeholder="Nama goal (pilih di atas atau ketik sendiri)" required>
       <small>Pilih gambar:</small>
-      <div class="chips icons" id="gicons"><button type="button" data-i="🏠">🏠</button><button type="button" data-i="🕋">🕋</button><button type="button" data-i="🚗">🚗</button><button type="button" data-i="💰">💰</button></div>
-      <input id="gtarget" type="number" min="1" inputmode="numeric" placeholder="Target (Rp)" required>
+      <div class="chips icons" id="gicons"><button type="button" data-i="🏠">🏠</button><button type="button" data-i="🕋">🕋</button><button type="button" data-i="🚗">🚗</button><button type="button" data-i="💰">💰</button><button type="button" data-i="💝">💝</button><button type="button" data-i="🎁">🎁</button><button type="button" data-i="✈️">✈️</button></div>
+      <input id="gtarget" type="text" inputmode="numeric" placeholder="Target (Rp), contoh 50.000.000" required>
       <label class="chk"><input id="guse" type="checkbox" checked> Pakai total aset gabungan (saldo Nisa + Ipul + investasi)</label>
-      <input id="gsaved" type="number" min="0" inputmode="numeric" placeholder="Dana terkumpul saat ini (Rp)" hidden>
+      <input id="gsaved" type="text" inputmode="numeric" placeholder="Dana terkumpul saat ini (Rp)" hidden>
       <label>Tenggat (opsional) <input id="gdate" type="date"></label>
       <button>Simpan</button>
     </form>
-    <div class="card"><h3>Goal Saya</h3><div id="goalList"></div></div>
+    <div class="card"><div class="shead"><h3>Goal Kita 💕</h3><button type="button" id="kitaToggle" class="ghost" aria-label="Tampilkan atau sembunyikan tabel" title="Sembunyikan tabel">☰</button></div>
+      <div id="kitaBody"><div class="tw"><table class="tbl goalt"><thead><tr><th>Goal</th><th>Progres</th><th></th></tr></thead><tbody id="goalKita"></tbody></table></div></div></div>
+    <div class="card"><div class="shead"><h3>Target Waktu Dekat 🎯</h3><button type="button" id="nearToggle" class="ghost" aria-label="Tampilkan atau sembunyikan tabel" title="Sembunyikan tabel">☰</button></div>
+      <div id="nearBody"><div class="tw"><table class="tbl goalt"><thead><tr><th>Target</th><th>Progres</th><th></th></tr></thead><tbody id="goalNear"></tbody></table></div></div></div>
   </div>
 
   <footer class="ver"><details>
-    <summary>Catatan Keuangan <b>v2.3.2</b></summary>
+    <summary>Catatan Keuangan <b>v2.4.1</b></summary>
     <ul>
-      <li><b>v1.0</b> Versi awal: login, transaksi, ringkasan, grafik, sinkron realtime.</li>
-      <li><b>v1.1 - v1.11</b> Edit, anggaran, tren, investasi multi-aset, harga online, saldo per orang, mode gelap, ikon.</li>
-      <li><b>v2.0 - v2.2</b> Saldo terbawa antar bulan, forex dan BI Rate, riwayat harian, anggaran otomatis, menu Goal, loading login.</li>
-      <li><b>v2.3.1</b> Goal dengan total aset gabungan (saldo + investasi) dan pilihan gambar.</li>
-      <li><b>v2.3.2</b> Total aset bisa di-minimize, bar goal mengikuti total saldo gabungan (versi sekarang).</li>
+      <li><b>v1.x</b> Transaksi, ringkasan, grafik, anggaran, investasi, mode gelap.</li>
+      <li><b>v2.0 - v2.3</b> Saldo terbawa, harga dan forex online, riwayat harian, menu Goal.</li>
+      <li><b>v2.4.1</b> Input berpemisah ribuan, Goal Kita dan Target Waktu Dekat (versi sekarang).</li>
     </ul>
   </details></footer>
 </main>

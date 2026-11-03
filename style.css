@@ -83,3 +83,10 @@ label{display:block;font-size:.85rem;margin-top:6px}
 .goal.done{border-color:var(--in);background:var(--zebra)}
 .gi{font-size:1.3rem}
 #goalToggle{font-size:1.4rem;line-height:1}
+.love{text-align:center;background:linear-gradient(135deg,var(--zebra),var(--card))}
+.lh{font-size:1.25rem;font-weight:700}
+#loveNames{color:var(--pri);font-weight:600;margin:2px 0}
+#kitaToggle,#nearToggle{font-size:1.4rem;line-height:1}
+.tbl.goalt{min-width:0}
+.tbl td.gact{white-space:normal}
+.tbl tr.done td{background:var(--zebra)}
