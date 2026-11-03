@@ -82,3 +82,4 @@ label{display:block;font-size:.85rem;margin-top:6px}
 .goal{padding:10px;border:1px solid var(--line);border-radius:10px}
 .goal.done{border-color:var(--in);background:var(--zebra)}
 .gi{font-size:1.3rem}
+#goalToggle{font-size:1.4rem;line-height:1}

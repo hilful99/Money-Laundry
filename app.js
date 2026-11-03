@@ -448,6 +448,7 @@ function renderGoals() {
   const names = [...new Set([...Object.values(USERS), ...allTx.map(who)])];
   $('goalSum').innerHTML = names.map(n => `<tr><td>Saldo ${esc(n)}</td><td class="r">${rp(saldoOf(r => who(r) === n))}</td></tr>`).join('')
     + `<tr><td>Saldo investasi</td><td class="r">${rp(invTotal)}</td></tr><tr class="tot"><td>Total aset gabungan</td><td class="r">${rp(total)}</td></tr>`;
+  $('goalMini').textContent = '· ' + rp(total);
   if (goalErr) { $('goalList').innerHTML = `<small>Tabel goals belum siap (${esc(goalErr)}). Jalankan setup4.sql di Supabase.</small>`; return; }
   const today = new Date(nowStr());
   $('goalList').innerHTML = goals.map(g => {
@@ -465,6 +466,12 @@ function renderGoals() {
       <small>${rp(saved)} dari ${rp(g.target_amount)} · ${pct}% · ${g.use_total ? 'otomatis dari total aset' : 'manual'}</small><br><small>${info}</small></div>`;
   }).join('') || '<small>Belum ada goal. Tambahkan target pertama Anda di atas.</small>';
 }
+function setGoalSum(min) {
+  $('goalBody').hidden = min; $('goalToggle').title = min ? 'Tampilkan total aset' : 'Sembunyikan total aset';
+  try { localStorage.setItem('goalMin', min ? '1' : '0'); } catch (e) {}
+}
+$('goalToggle').onclick = () => setGoalSum(!$('goalBody').hidden);
+try { if (localStorage.getItem('goalMin') === '1') setGoalSum(true); } catch (e) {}
 function setIcon(i) { gicon = i; document.querySelectorAll('#gicons button').forEach(b => b.classList.toggle('on', b.dataset.i === i)); }
 setIcon(gicon);
 $('gpreset').onclick = e => {

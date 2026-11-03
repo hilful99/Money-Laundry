@@ -116,9 +116,9 @@
       <ul id="invList"></ul></div>
   </div>
 <div id="tab-goal" hidden>
-    <div class="card"><h3>Total Aset Gabungan</h3>
-      <div class="tw"><table class="tbl sm"><thead><tr><th>Sumber</th><th class="r">Nilai</th></tr></thead><tbody id="goalSum"></tbody></table></div>
-      <small>Saldo kas Nisa dan Ipul (semua transaksi sampai sekarang) ditambah nilai investasi saat ini.</small></div>
+    <div class="card"><div class="shead"><h3>Total Aset Gabungan <span id="goalMini"></span></h3><button type="button" id="goalToggle" class="ghost" aria-label="Tampilkan atau sembunyikan total aset" title="Sembunyikan total aset">☰</button></div>
+      <div id="goalBody"><div class="tw"><table class="tbl sm"><thead><tr><th>Sumber</th><th class="r">Nilai</th></tr></thead><tbody id="goalSum"></tbody></table></div>
+      <small>Saldo kas Nisa dan Ipul (semua transaksi sampai sekarang) ditambah nilai investasi saat ini.</small></div></div>
     <form id="goalForm" class="card">
       <h3>Tambah Goal</h3>
       <div class="chips" id="gpreset">
@@ -138,12 +138,13 @@
   </div>
 
   <footer class="ver"><details>
-    <summary>Catatan Keuangan <b>v2.3</b></summary>
+    <summary>Catatan Keuangan <b>v2.3.2</b></summary>
     <ul>
       <li><b>v1.0</b> Versi awal: login, transaksi, ringkasan, grafik, sinkron realtime.</li>
       <li><b>v1.1 - v1.11</b> Edit, anggaran, tren, investasi multi-aset, harga online, saldo per orang, mode gelap, ikon.</li>
       <li><b>v2.0 - v2.2</b> Saldo terbawa antar bulan, forex dan BI Rate, riwayat harian, anggaran otomatis, menu Goal, loading login.</li>
-      <li><b>v2.3</b> Goal dengan total aset gabungan (saldo + investasi) dan pilihan gambar (versi sekarang).</li>
+      <li><b>v2.3.1</b> Goal dengan total aset gabungan (saldo + investasi) dan pilihan gambar.</li>
+      <li><b>v2.3.2</b> Total aset bisa di-minimize, bar goal mengikuti total saldo gabungan (versi sekarang).</li>
     </ul>
   </details></footer>
 </main>
