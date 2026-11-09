@@ -6,10 +6,12 @@ if (typeof SUPABASE_URL === 'undefined' || typeof SUPABASE_KEY === 'undefined' |
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
+const FONT = '"Arial Narrow", "Liberation Sans Narrow", "Nimbus Sans Narrow", Arial, sans-serif';
 const rp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 function applyChartTheme() {
+  if (Chart.defaults.font) Chart.defaults.font.family = FONT;
   const d = document.documentElement.dataset.theme === 'dark';
   Chart.defaults.color = d ? '#cbd5e1' : '#475569';
   Chart.defaults.borderColor = d ? '#334155' : '#e5e7eb';
@@ -30,12 +32,12 @@ const pieOpts = { plugins: { legend: { position: 'bottom' }, tooltip: { callback
 Chart.register({ id: 'pct', afterDatasetsDraw(ch) {
   if (!['pie', 'doughnut'].includes(ch.config.type)) return;
   const ds = ch.data.datasets[0], tot = ds.data.reduce((x, y) => x + y, 0); if (!tot) return;
-  const c = ch.ctx; c.save(); c.font = 'bold 12px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.shadowColor = '#000b'; c.shadowBlur = 3;
+  const c = ch.ctx; c.save(); c.font = 'bold 12px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.shadowColor = '#000b'; c.shadowBlur = 3;
   ch.getDatasetMeta(0).data.forEach((arc, i) => { const p = ds.data[i] / tot * 100; if (p < 4) return; const pos = arc.tooltipPosition(); c.fillText(p.toFixed(1).replace('.', ',') + '%', pos.x, pos.y); });
   c.restore(); } });
 Chart.register({ id: 'barVal', afterDatasetsDraw(ch) {
   if (ch.config.type !== 'bar') return;
-  const c = ch.ctx; c.save(); c.font = 'bold 10px system-ui'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+  const c = ch.ctx; c.save(); c.font = 'bold 10px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'bottom';
   ch.data.datasets.forEach((ds, di) => { c.fillStyle = ds.backgroundColor; ch.getDatasetMeta(di).data.forEach((bar, i) => { const v = ds.data[i]; if (v) c.fillText(short(v), bar.x, bar.y - 3); }); });
   c.restore(); } });
 // Angka: Rupiah berpemisah titik ribuan saat mengetik; kolom desimal menerima koma atau titik
@@ -398,7 +400,7 @@ $('invForm').onsubmit = async e => {
 
 const FXC = ['SGD', 'THB', 'VND', 'SAR', 'GBP', 'EUR'];
 const fxr = n => 'Rp ' + n.toLocaleString('id-ID', { maximumFractionDigits: n < 10 ? 4 : 2 });
-const MK = [['#', 'Saham Indonesia'], ['ADRO', 'ADRO (Alamtri Resources)', 'IDR'], ['AADI', 'AADI (Adaro Andalan)', 'IDR'], ['PTRO', 'PTRO (Petrosea)', 'IDR'], ['PTBA', 'PTBA (Bukit Asam)', 'IDR'],
+const MK = [['#', 'Indeks'], ['IHSG', 'IHSG (Indeks Harga Saham Gabungan)', 'PTS'], ['#', 'Saham Indonesia'], ['ADRO', 'ADRO (Alamtri Resources)', 'IDR'], ['AADI', 'AADI (Adaro Andalan)', 'IDR'], ['PTRO', 'PTRO (Petrosea)', 'IDR'], ['PTBA', 'PTBA (Bukit Asam)', 'IDR'], ['BANK', 'BANK (Bank Aladin Syariah)', 'IDR'],
   ['#', 'Emas'], ['gold', 'Emas spot (US$/oz)', 'USD'],
   ['#', 'Bitcoin'], ['btc', 'Bitcoin (US$)', 'USD'],
   ['#', 'Forex (per 1 unit, terhadap Rupiah)'], ['usd', 'USD/IDR (Dolar AS)', 'RATE'], ['SGD', 'SGD/IDR (Dolar Singapura)', 'RATE'], ['THB', 'THB/IDR (Baht Thailand)', 'RATE'],
@@ -414,7 +416,7 @@ function renderMarket(info) {
     const p = live[k];
     if (!p || p.error) return `<tr><td>${n}</td><td class="r" colspan="2"><small>tidak tersedia</small></td></tr>`;
     const ch = p.prev ? (p.price / p.prev - 1) * 100 : null;
-    return `<tr><td>${n}</td><td class="r">${c === 'RATE' ? fxr(p.price) : fmt(p.price, c)}</td><td class="r ${ch >= 0 ? 'in' : 'out'}">${ch === null ? '-' : (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'}</td></tr>`
+    return `<tr><td>${n}</td><td class="r">${c === 'RATE' ? fxr(p.price) : c === 'PTS' ? p.price.toLocaleString('id-ID', { maximumFractionDigits: 2 }) : fmt(p.price, c)}</td><td class="r ${ch >= 0 ? 'in' : 'out'}">${ch === null ? '-' : (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%'}</td></tr>`
       + (k === 'gold' && gramIDR() ? `<tr><td>Emas spot per gram</td><td class="r">${rp(gramIDR())}</td><td></td></tr>` : '');
   }).join('') + `<tr class="grp2"><td colspan="3">Suku bunga</td></tr><tr><td>BI Rate</td><td class="r">${biVal == null ? '-' : biVal.toFixed(2).replace('.', ',') + '%'}${biSrc}</td><td class="r acts"><button type="button" title="Isi manual bila online tidak tersedia">Ubah</button></td></tr>`;
   $('mktInfo').textContent = mktMsg;

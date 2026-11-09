@@ -7,7 +7,7 @@
 --th:#1e40af;--zebra:#233048;--hover:#2c3e5a;--tline:#334155;--tot:#1e3a8a;--blue:#93c5fd;
 --warn:#422006;--warnb:#f59e0b;--bad:#450a0a;--badb:#f87171}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);padding:12px;max-width:720px;margin-inline:auto}
+body{margin:0;font-family:"Arial Narrow","Liberation Sans Narrow","Nimbus Sans Narrow",Arial,sans-serif;background:var(--bg);color:var(--text);padding:12px;max-width:720px;margin-inline:auto}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px var(--shadow)}
 .narrow{max-width:360px;margin:15vh auto}
@@ -90,3 +90,4 @@ label{display:block;font-size:.85rem;margin-top:6px}
 .tbl.goalt{min-width:0}
 .tbl td.gact{white-space:normal}
 .tbl tr.done td{background:var(--zebra)}
+input,select,button{font-family:inherit}

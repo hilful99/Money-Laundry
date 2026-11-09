@@ -6,7 +6,8 @@ const SYMS = {
   oil: 'CL=F',       // minyak WTI (US$/barel)
   brent: 'BZ=F',     // minyak Brent (US$/barel)
   btc: 'BTC-USD',    // Bitcoin (US$)
-  ADRO: 'ADRO.JK', AADI: 'AADI.JK', PTRO: 'PTRO.JK', PTBA: 'PTBA.JK',
+  ADRO: 'ADRO.JK', AADI: 'AADI.JK', PTRO: 'PTRO.JK', PTBA: 'PTBA.JK', BANK: 'BANK.JK',
+  IHSG: '^JKSE',     // Indeks Harga Saham Gabungan (poin)
   ...Object.fromEntries(FX.map(c => [c, c + 'IDR=X']))
 };
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; catatan-keuangan)' };
