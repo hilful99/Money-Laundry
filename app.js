@@ -251,23 +251,25 @@ function avgOf(c, ks) {
   return ks.length ? Math.round(sum(all, r => r.type === 'expense' && r.category === c && ks.includes(r.occurred_on.slice(0, 7))) / ks.length) : 0;
 }
 function renderBudget() {
-  let warn = '', totAvg = 0;
+  let warn = '', totAvg = 0, totLim = 0, totSp = 0;
   const ks = avgKeys(), n = ks.length;
-  const items = CATS.expense.map(c => {
+  const body = CATS.expense.map(c => {
     const manual = budgets.find(b => b.category === c)?.amount || 0, av = avgOf(c, ks), lim = manual || av;
-    totAvg += av;
     const sp = sum(rows, r => r.type === 'expense' && r.category === c);
+    totAvg += av; totLim += lim; totSp += sp;
     const pct = lim ? Math.round(sp / lim * 100) : 0, cls = pct > 100 ? 'over' : pct >= 80 ? 'warn' : '';
     if (pct > 100) warn += `<div class="banner bad">⛔ ${c} melebihi anggaran (${pct}%)</div>`;
     else if (pct >= 80) warn += `<div class="banner">⚠️ ${c} sudah ${pct}% dari anggaran</div>`;
-    return `<div class="bud"><div class="bl"><b>${c}</b><span><small>${rp(sp)} / </small>
-      <input type="text" inputmode="numeric" data-cat="${c}" value="${manual ? fmtRp(manual) : ''}" placeholder="${av ? 'Auto ' + short(av) : 'Batas Rp'}"></span></div>
-      ${lim ? `<div class="bar"><i class="${cls}" style="width:${Math.min(pct, 100)}%"></i></div>` : ''}
-      <small>${lim ? pct + '% terpakai · ' : ''}Rata-rata ${n} bulan: ${rp(av)}${!manual && av ? ' · batas otomatis' : ''}</small></div>`;
-  });
-  $('budList').innerHTML = (n
-    ? `<small>Total rata-rata pengeluaran per bulan: <b>${rp(totAvg)}</b> (dari ${n} bulan sebelumnya yang ada transaksinya)</small>`
-    : '<small>Belum ada transaksi di 3 bulan sebelumnya, batas otomatis belum tersedia.</small>') + items.join('');
+    return `<tr><td><b>${c}</b><br><small>Rata-rata ${rp(av)}</small></td>
+      <td class="r">${rp(sp)}</td>
+      <td class="r"><input type="text" inputmode="numeric" data-cat="${c}" value="${manual ? fmtRp(manual) : ''}" placeholder="${av ? fmtRp(av) : 'Rp'}">${!manual && av ? '<br><small>otomatis</small>' : ''}</td>
+      <td class="pg">${lim ? `<div class="bar"><i class="${cls}" style="width:${Math.min(pct, 100)}%"></i></div><small>${pct}%</small>` : '<small>-</small>'}</td></tr>`;
+  }).join('');
+  const tp = totLim ? Math.round(totSp / totLim * 100) : 0;
+  $('budList').innerHTML = `<div class="tw"><table class="tbl budt"><thead><tr><th>Kategori</th><th class="r">Terpakai</th><th class="r">Batas</th><th>Progres</th></tr></thead><tbody>${body}
+    <tr class="tot"><td>Total</td><td class="r">${rp(totSp)}</td><td class="r">${rp(totLim)}</td><td>${totLim ? tp + '%' : '-'}</td></tr></tbody></table></div>`
+    + (n ? `<small>Total rata-rata pengeluaran per bulan: <b>${rp(totAvg)}</b> (dari ${n} bulan sebelumnya yang ada transaksinya).</small>`
+         : '<small>Belum ada transaksi di 3 bulan sebelumnya, batas otomatis belum tersedia.</small>');
   $('warn').innerHTML = warn;
 }
 $('budList').onchange = async e => {

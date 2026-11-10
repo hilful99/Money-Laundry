@@ -91,3 +91,8 @@ label{display:block;font-size:.85rem;margin-top:6px}
 .tbl td.gact{white-space:normal}
 .tbl tr.done td{background:var(--zebra)}
 input,select,button{font-family:inherit}
+.tbl.budt{min-width:0}
+.tbl.budt td{vertical-align:middle}
+.tbl.budt input{width:100px;margin:0;padding:5px 6px;text-align:right;font-size:.9rem}
+.tbl.budt td.pg{min-width:64px}
+.tbl.budt .bar{margin:0 0 2px}
