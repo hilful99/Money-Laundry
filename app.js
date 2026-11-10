@@ -467,6 +467,15 @@ setInterval(() => { if (!document.hidden && !$('app').hidden) fetchPrices(); }, 
 
 const PH = ['Dua hati, satu tujuan.', 'Bersama, semua mimpi terasa lebih dekat.', 'Setiap rupiah yang kita tabung adalah langkah menuju impian kita.',
   'Kita menabung hari ini untuk bahagia di hari esok.', 'Cinta tumbuh bersama mimpi yang kita rawat berdua.', 'Pelan-pelan, asal kita bersama.', 'Dari kita, untuk masa depan kita.'];
+const nearSorted = () => goals.filter(g => g.kind === 'dekat').sort((x, y) => ((x.priority || 0) - (y.priority || 0)) || String(x.created_at || '').localeCompare(String(y.created_at || '')));
+// Pindahkan satu target dekat ke nomor prioritas baru, lalu rapikan nomor semuanya (1, 2, 3, ...)
+async function reorderNear(id, newRank) {
+  const list = nearSorted(), it = list.find(g => g.id === id); if (!it) return;
+  list.splice(list.indexOf(it), 1); list.splice(Math.max(0, Math.min(list.length, newRank - 1)), 0, it);
+  const ups = list.map((g, i) => g.priority !== i + 1 ? sb.from('goals').update({ priority: i + 1 }).eq('id', g.id) : null).filter(Boolean);
+  const err = (await Promise.all(ups)).find(r => r.error)?.error;
+  if (err) alert(err.message + '\n(Sudah menjalankan setup8.sql?)'); else load();
+}
 function renderGoals() {
   const saldoOf = f => sum(allTx, r => r.type === 'income' && f(r)) - sum(allTx, r => r.type === 'expense' && f(r));
   const invTotal = invs.reduce((s, i) => s + calc(i).val, 0), cash = saldoOf(() => true), total = cash + invTotal;
@@ -476,11 +485,14 @@ function renderGoals() {
   $('goalSum').innerHTML = names.map(n => `<tr><td>Saldo ${esc(n)}</td><td class="r">${rp(saldoOf(r => who(r) === n))}</td></tr>`).join('')
     + `<tr><td>Saldo investasi</td><td class="r">${rp(invTotal)}</td></tr><tr class="tot"><td>Total aset gabungan</td><td class="r">${rp(total)}</td></tr>`;
   $('goalMini').textContent = '· ' + rp(total);
-  const msg = `<tr><td colspan="3"><small>Tabel goals belum siap (${esc(goalErr)}). Jalankan setup4.sql, setup5.sql, dan setup7.sql di Supabase.</small></td></tr>`;
+  const msg = `<tr><td colspan="4"><small>Tabel goals belum siap (${esc(goalErr)}). Jalankan setup4.sql, setup5.sql, setup7.sql, dan setup8.sql di Supabase.</small></td></tr>`;
   if (goalErr) { $('goalKita').innerHTML = msg; $('goalNear').innerHTML = msg; return; }
   const today = new Date(nowStr());
-  const row = g => {
-    const saved = g.use_total ? total : g.saved_amount;
+  // Target dekat: saldo gabungan dibagi berurutan mulai prioritas 1 (yang berstatus otomatis)
+  const near = nearSorted(), alloc = new Map(); let pool = Math.max(0, total);
+  near.forEach(g => { if (g.use_total) { const x = Math.min(g.target_amount, pool); alloc.set(g.id, x); pool -= x; } });
+  const row = (g, rank) => {
+    const saved = g.kind === 'dekat' ? (g.use_total ? alloc.get(g.id) : g.saved_amount) : (g.use_total ? total : g.saved_amount);
     const pct = Math.max(0, Math.min(100, Math.round(saved / g.target_amount * 100))), sisa = Math.max(0, g.target_amount - saved), done = sisa === 0;
     let info = done ? '🎉 Tercapai!' : `Sisa ${rp(sisa)}`;
     if (g.deadline) {
@@ -489,13 +501,14 @@ function renderGoals() {
       else if (days < 0) info += ` · lewat tenggat ${g.deadline}`;
       else info += ` · tenggat ${g.deadline} (${days} hari) · perlu ${rp(Math.ceil(sisa / Math.max(1, Math.ceil(days / 30))))}/bulan`;
     }
-    return `<tr${done ? ' class="done"' : ''}><td><span class="gi">${g.icon || '💰'}</span> <b>${esc(g.name)}</b><br><small>${info}</small></td>
+    const rk = rank ? `<td class="rk"><b>${rank}</b><br>${rank > 1 ? `<button data-act="up" data-id="${g.id}" title="Naikkan prioritas">▲</button>` : ''}${rank < near.length ? `<button data-act="down" data-id="${g.id}" title="Turunkan prioritas">▼</button>` : ''}</td>` : '';
+    return `<tr${done ? ' class="done"' : ''}>${rk}<td><span class="gi">${g.icon || '💰'}</span> <b>${esc(g.name)}</b><br><small>${info}</small></td>
       <td><div class="bar"><i style="width:${pct}%"></i></div><small>${rp(saved)} / ${rp(g.target_amount)} · ${pct}% · ${g.use_total ? 'otomatis' : 'manual'}</small></td>
-      <td class="gact">${g.use_total ? '' : `<button data-act="add" data-id="${g.id}">+ Dana</button>`}<button data-act="ed" data-id="${g.id}">Ubah</button><button data-act="mode" data-id="${g.id}" title="Ganti sumber dana: otomatis (total aset) atau manual">Sumber</button><button class="x" data-act="del" data-id="${g.id}">×</button></td></tr>`;
+      <td class="gact">${g.use_total ? '' : `<button data-act="add" data-id="${g.id}">+ Dana</button>`}<button data-act="ed" data-id="${g.id}">Ubah</button><button data-act="mode" data-id="${g.id}" title="Ganti sumber dana: otomatis (saldo gabungan) atau manual">Sumber</button><button class="x" data-act="del" data-id="${g.id}">×</button></td></tr>`;
   };
-  const mk = list => list.map(row).join('') || '<tr><td colspan="3"><small>Belum ada.</small></td></tr>';
-  $('goalKita').innerHTML = mk(goals.filter(g => (g.kind || 'kita') === 'kita'));
-  $('goalNear').innerHTML = mk(goals.filter(g => g.kind === 'dekat').sort((x, y) => (x.deadline || '9999').localeCompare(y.deadline || '9999')));
+  $('goalKita').innerHTML = goals.filter(g => (g.kind || 'kita') === 'kita').map(g => row(g)).join('') || '<tr><td colspan="3"><small>Belum ada.</small></td></tr>';
+  $('goalNear').innerHTML = near.map((g, i) => row(g, i + 1)).join('') || '<tr><td colspan="4"><small>Belum ada.</small></td></tr>';
+  $('nearNote').textContent = near.some(g => g.use_total) ? `Saldo gabungan dibagi berurutan mulai prioritas 1. Sisa saldo setelah semua target: ${rp(pool)}` : '';
 }
 function setGoalSum(min) {
   $('goalBody').hidden = min; $('goalToggle').title = min ? 'Tampilkan total aset' : 'Sembunyikan total aset';
@@ -524,14 +537,24 @@ $('gkind').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   gkind = b.dataset.k;
   document.querySelectorAll('#gkind button').forEach(x => x.classList.toggle('on', x === b));
-  $('gpreset').hidden = gkind !== 'kita'; $('gpreset2').hidden = gkind !== 'dekat';
+  $('gpreset').hidden = gkind !== 'kita'; $('gpreset2').hidden = gkind !== 'dekat'; $('gprio').hidden = gkind !== 'dekat';
 };
 $('guse').onchange = () => { $('gsaved').hidden = $('guse').checked; };
 $('goalForm').onsubmit = async e => {
   e.preventDefault();
-  const { error } = await sb.from('goals').insert({ name: $('gname').value.trim(), target_amount: rpVal($('gtarget')),
-    saved_amount: $('guse').checked ? 0 : (rpVal($('gsaved')) || 0), deadline: $('gdate').value || null, icon: gicon, use_total: $('guse').checked, kind: gkind });
-  if (error) { alert(error.message + '\n(Sudah menjalankan setup5.sql dan setup7.sql?)'); return; }
+  const rec = { name: $('gname').value.trim(), target_amount: rpVal($('gtarget')),
+    saved_amount: $('guse').checked ? 0 : (rpVal($('gsaved')) || 0), deadline: $('gdate').value || null, icon: gicon, use_total: $('guse').checked, kind: gkind };
+  let list = [], p = 0;
+  if (gkind === 'dekat') {
+    list = nearSorted(); p = parseInt($('gprio').value, 10);
+    if (!(p >= 1) || p > list.length) p = list.length + 1;
+    rec.priority = p;
+  }
+  const { error } = await sb.from('goals').insert(rec);
+  if (error) { alert(error.message + '\n(Sudah menjalankan setup5.sql, setup7.sql, dan setup8.sql?)'); return; }
+  if (gkind === 'dekat') {   // geser target lain agar nomor tetap berurutan
+    await Promise.all(list.map((g, i) => { const want = i + 1 >= p ? i + 2 : i + 1; return g.priority !== want ? sb.from('goals').update({ priority: want }).eq('id', g.id) : null; }).filter(Boolean));
+  }
   e.target.reset(); $('gsaved').hidden = $('guse').checked; setIcon('💰'); load();
 };
 const goalClick = async e => {
@@ -541,6 +564,9 @@ const goalClick = async e => {
   if (b.dataset.act === 'del') {
     if (!confirm('Hapus goal ' + g.name + '?')) return;
     ({ error } = await sb.from('goals').delete().eq('id', g.id));
+  } else if (b.dataset.act === 'up' || b.dataset.act === 'down') {
+    const i = nearSorted().findIndex(x => x.id === g.id);
+    await reorderNear(g.id, i + 1 + (b.dataset.act === 'up' ? -1 : 1)); return;
   } else if (b.dataset.act === 'mode') {
     ({ error } = await sb.from('goals').update({ use_total: !g.use_total }).eq('id', g.id));
   } else if (b.dataset.act === 'add') {
@@ -551,6 +577,10 @@ const goalClick = async e => {
     const n = prompt('Nama goal:', g.name), t = Math.round(parseNum(prompt('Target (Rp):', g.target_amount))), d = prompt('Tenggat (TTTT-BB-HH, kosongkan bila tidak ada):', g.deadline || '');
     if (!n || !(t > 0) || (d && !/^\d{4}-\d{2}-\d{2}$/.test(d))) { alert('Data tidak valid, perubahan dibatalkan.'); return; }
     ({ error } = await sb.from('goals').update({ name: n.trim(), target_amount: t, deadline: d || null }).eq('id', g.id));
+    if (!error && g.kind === 'dekat') {
+      const rank = nearSorted().findIndex(x => x.id === g.id) + 1, p = parseInt(prompt('Prioritas (nomor, 1 = paling utama):', rank), 10);
+      if (p >= 1 && p !== rank) { await reorderNear(g.id, p); return; }
+    }
   }
   if (error) alert(error.message); else load();
 };
