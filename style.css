@@ -99,3 +99,5 @@ input,select,button{font-family:inherit}
 .tbl td.rk{text-align:center;white-space:nowrap;width:1%}
 .rk b{font-size:1.2rem}
 .rk button{width:auto;margin:0;padding:0 6px;background:none;color:var(--pri);font-size:.9rem}
+.pie{max-width:240px;margin:8px auto 0}
+.av{width:28px;height:28px;vertical-align:middle;margin-right:6px;border-radius:50%}

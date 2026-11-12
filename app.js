@@ -58,6 +58,11 @@ function fmtLive(el) {
   let c = 0, i = 0; while (i < el.value.length && c < before) { if (/\d/.test(el.value[i])) c++; i++; }
   try { el.setSelectionRange(i, i); } catch (e) {}
 }
+// Ikon anggaran: Ipul (pria berkumis) dan Nisa (wanita berhijab)
+const AV = {
+  Ipul: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" class="av"><circle cx="20" cy="20" r="20" fill="#dbeafe"/><path d="M5 40Q5 32 20 32Q35 32 35 40Z" fill="#2563eb"/><circle cx="20" cy="20.5" r="11.5" fill="#f1c27d"/><path d="M8.3 19Q7.5 6.5 20 6.5Q32.5 6.5 31.7 19Q28.5 12 20 12Q11.5 12 8.3 19Z" fill="#2b2b2b"/><circle cx="15.8" cy="20" r="1.4" fill="#222"/><circle cx="24.2" cy="20" r="1.4" fill="#222"/><path d="M11.5 26.3Q15.5 22.8 20 25.8Q24.5 22.8 28.5 26.3Q24.5 29.8 20 27.7Q15.5 29.8 11.5 26.3Z" fill="#2b2b2b"/><path d="M17.3 30.2Q20 31.9 22.7 30.2" stroke="#8a4b2a" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>',
+  Nisa: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" class="av"><circle cx="20" cy="20" r="20" fill="#fce7f3"/><path d="M3.5 40Q3.5 30.5 20 30.5Q36.5 30.5 36.5 40Z" fill="#db2777"/><ellipse cx="20" cy="20.5" rx="14.5" ry="15.5" fill="#ec4899"/><ellipse cx="20" cy="21.5" rx="8.6" ry="10.2" fill="#f1c27d"/><circle cx="16.9" cy="20.8" r="1.25" fill="#222"/><circle cx="23.1" cy="20.8" r="1.25" fill="#222"/><path d="M17.4 26.2Q20 28.2 22.6 26.2" stroke="#8a4b2a" stroke-width="1.1" fill="none" stroke-linecap="round"/><path d="M11.2 17.5Q20 7.5 28.8 17.5Q20 12.5 11.2 17.5Z" fill="#ec4899"/></svg>'
+};
 const who = r => { const e = (r.created_by_email || '').toLowerCase(); const k = Object.keys(USERS).find(k => e.includes(k.toLowerCase())); return k ? USERS[k] : e.split('@')[0] || '-'; };
 const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Gift', 'Lainnya'],
@@ -255,16 +260,16 @@ function renderBudget() {
   const ks = avgKeys(), n = ks.length;
   // Makan dipisah per orang (batas disimpan dengan kunci "Makan|Nama"); kategori lain tetap gabungan
   const items = CATS.expense.flatMap(c => c === 'Makan'
-    ? Object.values(USERS).map(nm => ({ key: `Makan|${nm}`, label: `Makan · ${nm}`, cat: c, f: r => who(r) === nm }))
+    ? Object.values(USERS).map(nm => ({ key: `Makan|${nm}`, label: `Makan · ${nm}`, ico: AV[nm] || '', cat: c, f: r => who(r) === nm }))
     : [{ key: c, label: c, cat: c, f: () => true }]);
-  const body = items.map(({ key, label, cat, f }) => {
+  const body = items.map(({ key, label, ico = '', cat, f }) => {
     const manual = budgets.find(b => b.category === key)?.amount || 0, av = avgOf(cat, ks, f), lim = manual || av;
     const sp = sum(rows, r => r.type === 'expense' && r.category === cat && f(r));
     totAvg += av; totLim += lim; totSp += sp;
     const pct = lim ? Math.round(sp / lim * 100) : 0, cls = pct > 100 ? 'over' : pct >= 80 ? 'warn' : '';
     if (pct > 100) warn += `<div class="banner bad">⛔ ${label} melebihi anggaran (${pct}%)</div>`;
     else if (pct >= 80) warn += `<div class="banner">⚠️ ${label} sudah ${pct}% dari anggaran</div>`;
-    return `<tr><td><b>${label}</b><br><small>Rata-rata ${rp(av)}</small></td>
+    return `<tr><td>${ico}<b>${label}</b><br><small>Rata-rata ${rp(av)}</small></td>
       <td class="r">${rp(sp)}</td>
       <td class="r"><input type="text" inputmode="numeric" data-cat="${key}" value="${manual ? fmtRp(manual) : ''}" placeholder="${av ? fmtRp(av) : 'Rp'}">${!manual && av ? '<br><small>otomatis</small>' : ''}</td>
       <td class="pg">${lim ? `<div class="bar"><i class="${cls}" style="width:${Math.min(pct, 100)}%"></i></div><small>${pct}%</small>` : '<small>-</small>'}</td></tr>`;
