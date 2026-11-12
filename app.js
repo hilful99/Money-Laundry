@@ -247,22 +247,26 @@ function avgKeys() {
   }
   return ks;
 }
-function avgOf(c, ks) {
-  return ks.length ? Math.round(sum(all, r => r.type === 'expense' && r.category === c && ks.includes(r.occurred_on.slice(0, 7))) / ks.length) : 0;
+function avgOf(c, ks, f = () => true) {
+  return ks.length ? Math.round(sum(all, r => r.type === 'expense' && r.category === c && f(r) && ks.includes(r.occurred_on.slice(0, 7))) / ks.length) : 0;
 }
 function renderBudget() {
   let warn = '', totAvg = 0, totLim = 0, totSp = 0;
   const ks = avgKeys(), n = ks.length;
-  const body = CATS.expense.map(c => {
-    const manual = budgets.find(b => b.category === c)?.amount || 0, av = avgOf(c, ks), lim = manual || av;
-    const sp = sum(rows, r => r.type === 'expense' && r.category === c);
+  // Makan dipisah per orang (batas disimpan dengan kunci "Makan|Nama"); kategori lain tetap gabungan
+  const items = CATS.expense.flatMap(c => c === 'Makan'
+    ? Object.values(USERS).map(nm => ({ key: `Makan|${nm}`, label: `Makan · ${nm}`, cat: c, f: r => who(r) === nm }))
+    : [{ key: c, label: c, cat: c, f: () => true }]);
+  const body = items.map(({ key, label, cat, f }) => {
+    const manual = budgets.find(b => b.category === key)?.amount || 0, av = avgOf(cat, ks, f), lim = manual || av;
+    const sp = sum(rows, r => r.type === 'expense' && r.category === cat && f(r));
     totAvg += av; totLim += lim; totSp += sp;
     const pct = lim ? Math.round(sp / lim * 100) : 0, cls = pct > 100 ? 'over' : pct >= 80 ? 'warn' : '';
-    if (pct > 100) warn += `<div class="banner bad">⛔ ${c} melebihi anggaran (${pct}%)</div>`;
-    else if (pct >= 80) warn += `<div class="banner">⚠️ ${c} sudah ${pct}% dari anggaran</div>`;
-    return `<tr><td><b>${c}</b><br><small>Rata-rata ${rp(av)}</small></td>
+    if (pct > 100) warn += `<div class="banner bad">⛔ ${label} melebihi anggaran (${pct}%)</div>`;
+    else if (pct >= 80) warn += `<div class="banner">⚠️ ${label} sudah ${pct}% dari anggaran</div>`;
+    return `<tr><td><b>${label}</b><br><small>Rata-rata ${rp(av)}</small></td>
       <td class="r">${rp(sp)}</td>
-      <td class="r"><input type="text" inputmode="numeric" data-cat="${c}" value="${manual ? fmtRp(manual) : ''}" placeholder="${av ? fmtRp(av) : 'Rp'}">${!manual && av ? '<br><small>otomatis</small>' : ''}</td>
+      <td class="r"><input type="text" inputmode="numeric" data-cat="${key}" value="${manual ? fmtRp(manual) : ''}" placeholder="${av ? fmtRp(av) : 'Rp'}">${!manual && av ? '<br><small>otomatis</small>' : ''}</td>
       <td class="pg">${lim ? `<div class="bar"><i class="${cls}" style="width:${Math.min(pct, 100)}%"></i></div><small>${pct}%</small>` : '<small>-</small>'}</td></tr>`;
   }).join('');
   const tp = totLim ? Math.round(totSp / totLim * 100) : 0;
