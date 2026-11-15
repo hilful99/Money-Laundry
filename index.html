@@ -14,6 +14,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="sajadah" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="#ccfbf1"/><g stroke="#f59e0b" stroke-width="1.6" stroke-linecap="round"><path d="M14 5v3M18 5v3M22 5v3M26 5v3M30 5v3M34 5v3"/><path d="M14 40v3M18 40v3M22 40v3M26 40v3M30 40v3M34 40v3"/></g><rect x="11" y="8" width="26" height="32" rx="3" fill="#0f766e" stroke="#f59e0b" stroke-width="1.6"/><rect x="13.8" y="10.8" width="20.4" height="26.4" rx="1.8" fill="none" stroke="#5eead4" stroke-width=".8"/><path d="M16.5 35V21Q16.5 12.5 24 11Q31.5 12.5 31.5 21V35Z" fill="#fde68a"/><path d="M19 35V22Q19 15.5 24 14.5Q29 15.5 29 22V35Z" fill="#fbbf24" opacity=".55"/><circle cx="21.3" cy="26" r="1.15" fill="#3b2f1b"/><circle cx="26.7" cy="26" r="1.15" fill="#3b2f1b"/><path d="M21.6 29.2Q24 31.3 26.4 29.2" stroke="#3b2f1b" stroke-width="1" fill="none" stroke-linecap="round"/><circle cx="19.7" cy="28.2" r="1.3" fill="#f9a8d4" opacity=".8"/><circle cx="28.3" cy="28.2" r="1.3" fill="#f9a8d4" opacity=".8"/><path d="M24 16.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="#0f766e"/></symbol></svg>
 <div id="boot" class="boot"><span class="spin"></span> Memuat...</div>
 <section id="login" class="card narrow" hidden>
   <h1>Catatan Keuangan</h1>
@@ -31,6 +32,8 @@
     <span><small id="who"></small> <button id="theme" class="ghost" title="Mode terang/gelap"></button> <button id="logout" class="ghost">Keluar</button></span>
   </header>
   <nav id="tabs">
+    <button data-tab="tx" class="mini" title="Keuangan"><img src="favicon.png" alt="Keuangan"></button>
+    <button data-tab="sholat" class="mini" title="Catatan Sholat"><svg class="sj"><use href="#sajadah"/></svg></button>
     <button data-tab="tx" class="on">Transaksi</button>
     <button data-tab="bud">Anggaran</button>
     <button data-tab="inv">Investasi</button>
@@ -146,11 +149,21 @@
       <div id="kitaBody"><div class="tw"><table class="tbl goalt"><thead><tr><th>Goal</th><th>Progres</th><th></th></tr></thead><tbody id="goalKita"></tbody></table></div></div></div>
   </div>
 
+  <div id="tab-sholat" hidden>
+    <div class="card"><div class="shead"><h3><svg class="sj"><use href="#sajadah"/></svg> Catatan Sholat <span id="pmini"></span></h3></div>
+      <label>Tanggal <input id="pday" type="date"></label>
+      <small id="psum"></small><br><small id="pwho"></small></div>
+    <div class="card"><div class="shead"><h3>Sholat Wajib</h3><button type="button" id="wToggle" class="ghost" aria-label="Tampilkan atau sembunyikan sholat wajib" title="Sembunyikan">☰</button></div>
+      <div id="wBody"><div class="tw"><table class="tbl pt"><thead><tr><th>Sholat</th><th class="r">Status</th></tr></thead><tbody id="wajibList"></tbody></table></div></div></div>
+    <div class="card"><div class="shead"><h3>Sholat Sunnah</h3><button type="button" id="sToggle" class="ghost" aria-label="Tampilkan atau sembunyikan sholat sunnah" title="Sembunyikan">☰</button></div>
+      <div id="sBody"><div class="tw"><table class="tbl pt"><thead><tr><th>Sholat</th><th class="r">Status</th></tr></thead><tbody id="sunnahList"></tbody></table></div></div></div>
+  </div>
+
   <footer class="ver"><details>
-    <summary>Catatan Keuangan <b>v2.4.7</b></summary>
+    <summary>Catatan Keuangan <b>v2.5.1</b></summary>
     <ul>
       <li><b>v1</b> Transaksi, ringkasan, grafik, anggaran, investasi, mode gelap.</li>
-      <li><b>v2</b> Saldo terbawa, harga dan forex online, riwayat harian, Goal Kita dan Target Dekat berprioritas, anggaran Makan per orang (versi sekarang).</li>
+      <li><b>v2</b> Saldo terbawa, harga dan forex online, riwayat harian, Goal Kita dan Target Dekat berprioritas, anggaran Makan per orang, catatan sholat (versi sekarang).</li>
     </ul>
   </details></footer>
 </main>

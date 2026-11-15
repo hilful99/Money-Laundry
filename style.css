@@ -101,3 +101,10 @@ input,select,button{font-family:inherit}
 .rk button{width:auto;margin:0;padding:0 6px;background:none;color:var(--pri);font-size:.9rem}
 .pie{max-width:240px;margin:8px auto 0}
 .av{width:28px;height:28px;vertical-align:middle;margin-right:6px;border-radius:50%}
+nav button.mini{flex:0 0 42px;width:42px;height:42px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
+nav button.mini img{width:28px;height:28px;border-radius:50%}
+.sj{width:28px;height:28px;vertical-align:middle}
+nav button.mini .sj{width:30px;height:30px}
+.tbl.pt{min-width:0}
+.pb{width:auto;margin:0;padding:6px 14px;background:var(--chip);color:var(--text);font-size:.9rem}
+.pb.on{background:var(--pri);color:#fff}

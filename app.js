@@ -68,7 +68,7 @@ const CATS = {
   expense: ['Makan', 'Transport', 'Belanja', 'Tagihan', 'Kesehatan', 'Hiburan', 'Gift', 'Lainnya'],
   income: ['Gaji', 'Bonus', 'Lainnya']
 };
-let goals = [], goalErr = '', allTx = [], gicon = '💰', gkind = 'kita', all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'day', dayTouched = false, budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
+let pdone = new Set(), prayErr = '', pdayTouched = false, goals = [], goalErr = '', allTx = [], gicon = '💰', gkind = 'kita', all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'day', dayTouched = false, budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
 
 const t0 = new Date();
 $('month').value = `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}`;
@@ -85,8 +85,8 @@ $('month').onchange = load;
 
 $('tabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['tx', 'bud', 'inv', 'goal'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === b.dataset.tab));
+  ['tx', 'bud', 'inv', 'goal', 'sholat'].forEach(t => $('tab-' + t).hidden = t !== b.dataset.tab);
 };
 
 async function show() {
@@ -142,6 +142,7 @@ async function load() {
   allTx = o.data; opening = allTx.filter(r => r.occurred_on < `${y}-${pad(m)}-01`); bi = s.data.find(x => x.key === 'bi_rate')?.value ?? null;
   rows = all.filter(r => r.occurred_on.slice(0, 7) === $('month').value);
   renderTx(); renderTrend(); renderBudget(); renderInv(); renderMarket(); renderGoals(); if (!dayTouched) $('hday').value = nowStr(); loadHistory();
+  if (!pdayTouched) $('pday').value = nowStr(); loadPrayers();
 }
 
 const sum = (a, f) => a.filter(f).reduce((s, r) => s + r.amount, 0);
@@ -594,5 +595,37 @@ const goalClick = async e => {
   if (error) alert(error.message); else load();
 };
 $('goalKita').onclick = goalClick; $('goalNear').onclick = goalClick;
+
+// ===== Catatan sholat (milik tiap akun login) =====
+const WAJIB = [['subuh', 'Subuh'], ['dzuhur', 'Dzuhur'], ['ashar', 'Ashar'], ['maghrib', 'Maghrib'], ['isya', 'Isya']];
+const SUNNAH = [
+  ['Rawatib Muakkadah', [['q_subuh', 'Qabliyah Subuh (2)'], ['q_dzuhur', 'Qabliyah Dzuhur (2)'], ['b_dzuhur', "Ba'diyah Dzuhur (2)"], ['b_maghrib', "Ba'diyah Maghrib (2)"], ['b_isya', "Ba'diyah Isya (2)"]]],
+  ['Rawatib Ghairu Muakkadah', [['q_dzuhur2', 'Qabliyah Dzuhur tambahan (2)'], ['b_dzuhur2', "Ba'diyah Dzuhur tambahan (2)"], ['q_ashar', 'Qabliyah Ashar (4)'], ['q_maghrib', 'Qabliyah Maghrib (2)'], ['q_isya', 'Qabliyah Isya (2)']]],
+  ['Sunnah Harian Lainnya', [['isyraq', 'Isyraq'], ['dhuha', 'Dhuha'], ['awwabin', 'Awwabin (setelah Maghrib)'], ['tahajud', 'Tahajud / Qiyamul Lail'], ['witir', 'Witir'], ['tahiyyatul', 'Tahiyyatul Masjid'], ['syukrul', 'Syukrul Wudhu']]],
+  ['Sunnah Sesuai Keadaan', [['taubat', 'Taubat'], ['hajat', 'Hajat'], ['istikharah', 'Istikharah'], ['tarawih', 'Tarawih (Ramadhan)']]]
+];
+async function loadPrayers() {
+  const { data, error } = await sb.from('prayers').select('prayer').eq('day', $('pday').value || nowStr());
+  prayErr = error ? error.message : ''; pdone = new Set(error ? [] : data.map(r => r.prayer)); renderPrayers();
+}
+function renderPrayers() {
+  const miss = `<tr><td colspan="2"><small>Tabel prayers belum siap (${esc(prayErr)}). Jalankan setup9.sql di Supabase.</small></td></tr>`;
+  const btn = k => `<button type="button" class="pb${pdone.has(k) ? ' on' : ''}" data-k="${k}">${pdone.has(k) ? '✓ Sudah' : 'Belum'}</button>`;
+  $('wajibList').innerHTML = prayErr ? miss : WAJIB.map(([k, n]) => `<tr><td><b>${n}</b></td><td class="r">${btn(k)}</td></tr>`).join('');
+  $('sunnahList').innerHTML = prayErr ? miss : SUNNAH.map(([g, items]) => `<tr class="grp2"><td colspan="2">${g}</td></tr>` + items.map(([k, n]) => `<tr><td>${esc(n)}</td><td class="r">${btn(k)}</td></tr>`).join('')).join('');
+  const w = WAJIB.filter(([k]) => pdone.has(k)).length, tot = SUNNAH.reduce((s, [, it]) => s + it.length, 0), sn = SUNNAH.reduce((s, [, it]) => s + it.filter(([k]) => pdone.has(k)).length, 0);
+  $('psum').textContent = `Wajib ${w}/5 · Sunnah ${sn}/${tot}`; $('pmini').textContent = `· Wajib ${w}/5`;
+  $('pwho').textContent = 'Catatan milik: ' + ($('who').textContent || '-');
+}
+$('pday').value = nowStr();
+$('pday').onchange = () => { pdayTouched = true; loadPrayers(); };
+$('tab-sholat').onclick = async e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  const d = $('pday').value || nowStr(), k = b.dataset.k, was = pdone.has(k);
+  was ? pdone.delete(k) : pdone.add(k); renderPrayers();   // langsung berubah di layar
+  const { error } = was ? await sb.from('prayers').delete().eq('day', d).eq('prayer', k) : await sb.from('prayers').insert({ day: d, prayer: k });
+  if (error) { alert(error.message + '\n(Sudah menjalankan setup9.sql?)'); loadPrayers(); }
+};
+bindMin('wToggle', 'wBody', 'minWajib'); bindMin('sToggle', 'sBody', 'minSunnah');
 
 show();
