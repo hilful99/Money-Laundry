@@ -291,6 +291,13 @@ $('budList').onchange = async e => {
 const AT = {
   saham_id: { label: 'Saham Indonesia', name: 'Kode saham (mis. BBCA)', qty: 'Jumlah lot (1 lot = 100 lembar)', avg: 'Harga beli rata-rata per lembar (Rp)', last: 'Harga sekarang per lembar (Rp)', cur: 'IDR', mult: 100 },
   saham_us: { label: 'Saham USA', name: 'Kode saham (mis. AAPL)', qty: 'Jumlah lembar (boleh desimal)', avg: 'Harga beli rata-rata per lembar (US$)', last: 'Harga sekarang per lembar (US$)', cur: 'USD' },
+  reksa_pu: { label: 'Reksadana Pasar Uang', name: 'Nama produk reksadana', qty: 'Jumlah unit penyertaan (boleh desimal)', avg: 'NAB beli rata-rata per unit (Rp)', last: 'NAB sekarang per unit (Rp)', cur: 'IDR' },
+  reksa_pt: { label: 'Reksadana Pendapatan Tetap', name: 'Nama produk reksadana', qty: 'Jumlah unit penyertaan (boleh desimal)', avg: 'NAB beli rata-rata per unit (Rp)', last: 'NAB sekarang per unit (Rp)', cur: 'IDR' },
+  reksa_cm: { label: 'Reksadana Campuran', name: 'Nama produk reksadana', qty: 'Jumlah unit penyertaan (boleh desimal)', avg: 'NAB beli rata-rata per unit (Rp)', last: 'NAB sekarang per unit (Rp)', cur: 'IDR' },
+  reksa_sh: { label: 'Reksadana Saham', name: 'Nama produk reksadana', qty: 'Jumlah unit penyertaan (boleh desimal)', avg: 'NAB beli rata-rata per unit (Rp)', last: 'NAB sekarang per unit (Rp)', cur: 'IDR' },
+  reksa_idx: { label: 'Reksadana Indeks', name: 'Nama produk reksadana', qty: 'Jumlah unit penyertaan (boleh desimal)', avg: 'NAB beli rata-rata per unit (Rp)', last: 'NAB sekarang per unit (Rp)', cur: 'IDR' },
+  reksa_tp: { label: 'Reksadana Terproteksi', name: 'Nama produk reksadana', qty: 'Jumlah unit penyertaan (boleh desimal)', avg: 'NAB beli rata-rata per unit (Rp)', last: 'NAB sekarang per unit (Rp)', cur: 'IDR' },
+  reksa_etf: { label: 'Reksadana ETF', name: 'Nama produk reksadana', qty: 'Jumlah unit penyertaan (boleh desimal)', avg: 'NAB beli rata-rata per unit (Rp)', last: 'NAB sekarang per unit (Rp)', cur: 'IDR' },
   emas: { label: 'Emas', name: 'Jenis (mis. Antam, Digital)', qty: 'Berat (gram)', avg: 'Harga beli per gram (Rp)', last: 'Harga sekarang per gram (Rp)', cur: 'IDR' },
   bitcoin: { label: 'Bitcoin / Kripto', name: 'Koin (mis. BTC)', qty: 'Jumlah koin (boleh desimal)', avg: 'Harga beli rata-rata per koin', last: 'Harga sekarang per koin', cur: 'ask' },
   forex: { label: 'Forex / Valas', name: 'Mata uang (mis. USD, SGD)', qty: 'Jumlah mata uang', avg: 'Kurs beli (Rp per 1 unit)', last: 'Kurs sekarang (Rp per 1 unit)', cur: 'IDR' },
@@ -322,8 +329,9 @@ function invRow(i) {
     const left = Math.ceil((new Date(i.maturity_date) - new Date()) / 864e5);
     det = `${rp(i.avg_price)} · bunga ${i.rate}%/thn · jatuh tempo ${i.maturity_date} (${left > 0 ? left + ' hari lagi' : 'sudah jatuh tempo'})`;
   } else {
-    const q = i.asset_type === 'saham_id' ? num(i.quantity / 100) + ' lot' : num(i.quantity) + (i.asset_type === 'emas' ? ' gram' : '');
-    det = `${q} · beli ${fmt(i.avg_price, i.currency)} · kini ${fmt(livePx(i) ?? i.last_price, i.currency)}${livePx(i) ? ' ● live' : ''}${i.asset_type === 'emas' && gramIDR() ? ` · spot ${rp(gramIDR())}/g` : ''}`;
+    const q = i.asset_type === 'saham_id' ? num(i.quantity / 100) + ' lot' : num(i.quantity) + (i.asset_type === 'emas' ? ' gram' : i.asset_type.startsWith('reksa') ? ' unit' : '');
+    const pf = v => i.asset_type.startsWith('reksa') ? fxr(v) : fmt(v, i.currency);
+    det = `${q} · beli ${pf(i.avg_price)} · kini ${pf(livePx(i) ?? i.last_price)}${livePx(i) ? ' ● live' : ''}${i.asset_type === 'emas' && gramIDR() ? ` · spot ${rp(gramIDR())}/g` : ''}`;
   }
   return `<li><div><b>${esc(i.name)}</b><small>${det}</small></div>
     <div><b>${rp(c.val)}</b><br><span class="${p >= 0 ? 'in' : 'out'}">${rp(p)} (${pc.toFixed(1)}%)</span>
@@ -403,7 +411,7 @@ $('invForm').onsubmit = async e => {
   } else {
     Object.assign(rec, { quantity: parseNum($('iqty').value) * (c.mult || 1), avg_price: parseNum($('iavg').value), last_price: parseNum($('ilast').value) });
   }
-  if (t !== 'deposito') rec.name = rec.name.toUpperCase();
+  if (t !== 'deposito' && !t.startsWith('reksa')) rec.name = rec.name.toUpperCase();
   const { error } = await sb.from('investments').insert(rec);
   if (error) { alert(error.message); return; }
   e.target.reset(); setType(); load();
