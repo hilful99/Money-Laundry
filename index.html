@@ -41,7 +41,7 @@
   </nav>
 
   <div id="tab-tx">
-    <div class="card row"><label>Bulan <input id="month" type="month"></label></div>
+    <div class="card row"><label>Periode <input id="month" type="month"></label><small id="periodInfo"></small><small>Pilih bulan tempat periode berakhir.</small></div>
     <div id="warn"></div>
     <div class="card" id="saldoBox">
       <div class="shead"><b>Saldo <span id="saldoMini"></span></b><button type="button" id="saldoToggle" class="ghost" aria-label="Tampilkan atau sembunyikan saldo" title="Sembunyikan saldo">☰</button></div>
@@ -49,7 +49,7 @@
         <div class="grid">
           <div class="cell"><small>Pemasukan</small><h2 id="sumIn" class="in">-</h2></div>
           <div class="cell"><small>Pengeluaran</small><h2 id="sumOut" class="out">-</h2></div>
-          <div class="cell"><small>Saldo akhir bulan</small><h2 id="sumBal">-</h2></div>
+          <div class="cell"><small>Saldo akhir periode</small><h2 id="sumBal">-</h2></div>
         </div>
         <div class="tw"><table class="tbl sm"><thead><tr><th>Nama</th><th class="r">Awal</th><th class="r">Masuk</th><th class="r">Keluar</th><th class="r">Saldo</th></tr></thead><tbody id="persons"></tbody></table></div>
       </div>
@@ -64,9 +64,9 @@
       <button id="saveBtn">Simpan</button>
       <button type="button" id="cancelEdit" class="ghost" hidden>Batal edit</button>
     </form>
-    <div class="card"><h3>Tren 6 Bulan</h3><canvas id="trend" height="200"></canvas></div>
+    <div class="card"><h3>Tren 6 Periode</h3><small>Tiap batang = satu periode 21 - 20, diberi nama bulan akhirnya.</small><canvas id="trend" height="200"></canvas></div>
     <div class="card"><h3>Filter Riwayat</h3>
-      <div class="seg"><button type="button" id="hDay" class="on">Harian</button><button type="button" id="hMonth">Bulanan</button></div>
+      <div class="seg"><button type="button" id="hDay" class="on">Harian</button><button type="button" id="hMonth">Periode</button></div>
       <input id="hday" type="date">
       <input id="hmonth" type="month" hidden>
       <small id="histInfo"></small>
@@ -78,7 +78,7 @@
 
   <div id="tab-bud" hidden>
     <div class="card"><h3>Anggaran Bulanan per Kategori</h3>
-      <small>Isi batas per kategori (Rp). Kosongkan untuk memakai rata-rata otomatis dari 3 bulan sebelumnya. Dihitung dari bulan yang dipilih di tab Transaksi.</small>
+      <small>Isi batas per kategori (Rp). Kosongkan untuk memakai rata-rata otomatis dari 3 periode sebelumnya. Dihitung dari periode yang dipilih di tab Transaksi.</small>
       <div id="budList"></div>
     </div>
   </div>
@@ -101,6 +101,7 @@
         <option value="emas">Emas</option><option value="bitcoin">Bitcoin / Kripto</option>
         <option value="forex">Forex / Valas</option><option value="deposito">Deposito</option>
       </select>
+      <small>Ketik angka biasa: titik ribuan muncul otomatis, pakai koma untuk desimal (mis. 1.234,56).</small>
       <input id="iname" type="text" required>
       <datalist id="banks"><option value="Aladin"><option value="BCA"></datalist>
       <input id="iqty" type="text" inputmode="decimal" required>
@@ -161,10 +162,10 @@
   </div>
 
   <footer class="ver"><details>
-    <summary>Catatan Keuangan <b>v2.5.2</b></summary>
+    <summary>Catatan Keuangan <b>v2.5.3</b></summary>
     <ul>
       <li><b>v1</b> Transaksi, ringkasan, grafik, anggaran, investasi, mode gelap.</li>
-      <li><b>v2</b> Saldo terbawa, harga dan forex online, riwayat harian, Goal Kita dan Target Dekat berprioritas, anggaran Makan per orang, catatan sholat, reksadana (versi sekarang).</li>
+      <li><b>v2</b> Saldo terbawa, harga dan forex online, riwayat harian, Goal Kita dan Target Dekat berprioritas, anggaran Makan per orang, catatan sholat, reksadana, periode 21 - 20 (versi sekarang).</li>
     </ul>
   </details></footer>
 </main>

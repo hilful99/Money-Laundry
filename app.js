@@ -52,6 +52,18 @@ const parseNum = s => {
 };
 const fmtRp = n => Number(n).toLocaleString('id-ID');
 const rpVal = el => parseInt(String(el.value).replace(/\D/g, ''), 10);
+// Angka desimal: titik ribuan otomatis, koma = desimal (titik yang diketik dianggap koma)
+function fmtDec(el, e) {
+  let s = el.value; const caret = el.selectionStart ?? s.length;
+  if (e && e.data === '.') s = s.slice(0, caret - 1) + ',' + s.slice(caret);
+  const before = s.slice(0, caret).replace(/[^\d,]/g, '').length, ci = s.indexOf(',');
+  let ip = (ci >= 0 ? s.slice(0, ci) : s).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  const dp = ci >= 0 ? s.slice(ci + 1).replace(/\D/g, '') : null;
+  if (ip === '' && dp !== null) ip = '0';
+  el.value = ip.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dp !== null ? ',' + dp : '');
+  let c = 0, i = 0; while (i < el.value.length && c < before) { if (/[\d,]/.test(el.value[i])) c++; i++; }
+  try { el.setSelectionRange(i, i); } catch (x) {}
+}
 function fmtLive(el) {
   const before = el.value.slice(0, el.selectionStart ?? el.value.length).replace(/\D/g, '').length, d = el.value.replace(/\D/g, '');
   el.value = d ? fmtRp(d) : '';
@@ -70,8 +82,21 @@ const CATS = {
 };
 let pdone = new Set(), prayErr = '', pdayTouched = false, goals = [], goalErr = '', allTx = [], gicon = '💰', gkind = 'kita', all = [], rows = [], hist = [], opening = [], bi = null, histMode = 'day', dayTouched = false, budgets = [], invs = [], usd = 16000, alloc, editId = null, subscribed = false, chart, trend;
 
+// Periode keuangan: tanggal 21 sampai 20 bulan berikutnya. Nama periode = bulan tempat periode berakhir (mis. 21 Nov - 20 Des = "2026-12")
+const PSTART = 21, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+function periodOf(d) { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + (dd >= PSTART ? 1 : 0), 1)).toISOString().slice(0, 7); }
+function periodRange(ym) {   // end = tanggal 21 bulan akhir (tidak ikut dihitung)
+  const [y, m] = ym.split('-').map(Number);
+  return { start: new Date(Date.UTC(y, m - 2, PSTART)).toISOString().slice(0, 10), end: new Date(Date.UTC(y, m - 1, PSTART)).toISOString().slice(0, 10) };
+}
+function shiftYM(ym, n) { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); }
+function periodLabel(ym) {
+  const r = periodRange(ym), s = new Date(r.start), e = new Date(new Date(r.end).getTime() - 864e5);
+  return `${s.getUTCDate()} ${MON[s.getUTCMonth()]} ${s.getUTCFullYear()} – ${e.getUTCDate()} ${MON[e.getUTCMonth()]} ${e.getUTCFullYear()}`;
+}
+function periodShort(ym) { const [y, m] = ym.split('-').map(Number); return `${MON[m - 1]} ${String(y).slice(2)}`; }
 const t0 = new Date();
-$('month').value = `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}`;
+$('month').value = periodOf(`${t0.getFullYear()}-${pad(t0.getMonth() + 1)}-${pad(t0.getDate())}`);
 const todayStr = () => `${t0.getFullYear()}-${pad(t0.getMonth() + 1)}-${pad(t0.getDate())}`;
 $('date').value = todayStr();
 
@@ -123,9 +148,8 @@ async function fetchAllTx() {
 }
 
 async function load() {
-  const [y, m] = $('month').value.split('-').map(Number);
-  const end = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-  const from = new Date(Date.UTC(y, m - 6, 1)).toISOString().slice(0, 10);
+  const pr = periodRange($('month').value), end = pr.end, from = periodRange(shiftYM($('month').value, -5)).start;
+  $('periodInfo').textContent = periodLabel($('month').value);
   const [t, b, i, s, o, g] = await Promise.all([
     sb.from('transactions').select('*').gte('occurred_on', from).lt('occurred_on', end)
       .order('occurred_on', { ascending: false }).order('created_at', { ascending: false }),
@@ -139,8 +163,8 @@ async function load() {
   if (err) { alert('Gagal memuat: ' + err.message + '\n(Sudah menjalankan setup2.sql dan setup3.sql?)'); return; }
   all = t.data; budgets = b.data; invs = i.data; usd = s.data.find(x => x.key === 'usd_idr')?.value || 16000;
   goals = g.error ? [] : g.data; goalErr = g.error ? g.error.message : '';
-  allTx = o.data; opening = allTx.filter(r => r.occurred_on < `${y}-${pad(m)}-01`); bi = s.data.find(x => x.key === 'bi_rate')?.value ?? null;
-  rows = all.filter(r => r.occurred_on.slice(0, 7) === $('month').value);
+  allTx = o.data; opening = allTx.filter(r => r.occurred_on < pr.start); bi = s.data.find(x => x.key === 'bi_rate')?.value ?? null;
+  rows = all.filter(r => r.occurred_on >= pr.start && r.occurred_on < pr.end);
   renderTx(); renderTrend(); renderBudget(); renderInv(); renderMarket(); renderGoals(); if (!dayTouched) $('hday').value = nowStr(); loadHistory();
   if (!pdayTouched) $('pday').value = nowStr(); loadPrayers();
 }
@@ -163,8 +187,8 @@ async function loadHistory() {
   if (histMode === 'day') q = q.eq('occurred_on', $('hday').value || nowStr());
   else {
     if (!$('hmonth').value) $('hmonth').value = $('month').value;
-    const [y, m] = $('hmonth').value.split('-').map(Number);
-    q = q.gte('occurred_on', `${y}-${pad(m)}-01`).lt('occurred_on', new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10));
+    const pr = periodRange($('hmonth').value);
+    q = q.gte('occurred_on', pr.start).lt('occurred_on', pr.end);
   }
   const { data, error } = await q.order('occurred_on', { ascending: false }).order('created_at', { ascending: false });
   if (error) { alert('Gagal memuat riwayat: ' + error.message); return; }
@@ -173,7 +197,7 @@ async function loadHistory() {
 function renderPie() {
   const by = {};
   hist.filter(r => r.type === 'expense').forEach(r => by[r.category] = (by[r.category] || 0) + r.amount);
-  $('pieInfo').textContent = (histMode === 'day' ? 'Tanggal ' + ($('hday').value || nowStr()) : 'Bulan ' + $('hmonth').value) + (Object.keys(by).length ? '' : ' · belum ada pengeluaran');
+  $('pieInfo').textContent = (histMode === 'day' ? 'Tanggal ' + ($('hday').value || nowStr()) : 'Periode ' + periodLabel($('hmonth').value)) + (Object.keys(by).length ? '' : ' · belum ada pengeluaran');
   if (chart) chart.destroy();
   chart = new Chart($('chart'), { type: 'pie', data: { labels: Object.keys(by), datasets: [{ data: Object.values(by) }] }, options: pieOpts });
 }
@@ -181,9 +205,9 @@ function renderHist() {
   $('list').innerHTML = hist.map(r => `<tr><td>${r.occurred_on}</td><td>${esc(r.category)}</td><td>${esc(r.note || '')}</td><td>${esc(who(r))}</td>
     <td class="r ${r.type === 'income' ? 'in' : 'out'}">${r.type === 'income' ? '+' : '-'}${rp(r.amount)}</td>
     <td class="acts"><button data-act="edit" data-id="${r.id}">Edit</button><button data-act="del" data-id="${r.id}">×</button></td></tr>`).join('')
-    || `<tr><td colspan="6">${histMode === 'day' ? 'Belum ada transaksi di tanggal ini.' : 'Belum ada transaksi di bulan ini.'}</td></tr>`;
+    || `<tr><td colspan="6">${histMode === 'day' ? 'Belum ada transaksi di tanggal ini.' : 'Belum ada transaksi di periode ini.'}</td></tr>`;
   renderPie();
-  $('histInfo').textContent = `${hist.length} transaksi · masuk ${rp(sum(hist, r => r.type === 'income'))} · keluar ${rp(sum(hist, r => r.type === 'expense'))}`;
+  $('histInfo').textContent = `${histMode === 'month' ? periodLabel($('hmonth').value) + ' · ' : ''}${hist.length} transaksi · masuk ${rp(sum(hist, r => r.type === 'income'))} · keluar ${rp(sum(hist, r => r.type === 'expense'))}`;
 }
 function setHist(m) {
   histMode = m; $('hDay').classList.toggle('on', m === 'day'); $('hMonth').classList.toggle('on', m === 'month');
@@ -231,10 +255,10 @@ $('txForm').onsubmit = async e => {
 };
 
 function renderTrend() {
-  const [y, m] = $('month').value.split('-').map(Number), labels = [], inc = [], out = [];
+  const ym = $('month').value, labels = [], inc = [], out = [];
   for (let k = 5; k >= 0; k--) {
-    const key = new Date(Date.UTC(y, m - 1 - k, 1)).toISOString().slice(0, 7), a = all.filter(r => r.occurred_on.slice(0, 7) === key);
-    labels.push(key); inc.push(sum(a, r => r.type === 'income')); out.push(sum(a, r => r.type === 'expense'));
+    const key = shiftYM(ym, -k), a = all.filter(r => periodOf(r.occurred_on) === key);
+    labels.push(periodShort(key)); inc.push(sum(a, r => r.type === 'income')); out.push(sum(a, r => r.type === 'expense'));
   }
   const d = document.documentElement.dataset.theme === 'dark', g = d ? '#4ade80' : '#15803d', rd = d ? '#f87171' : '#b91c1c';
   if (trend) trend.destroy();
@@ -246,15 +270,15 @@ function renderTrend() {
 
 // Bulan (dari 3 bulan sebelum bulan terpilih) yang punya transaksi; bulan kosong tidak ikut dirata-rata
 function avgKeys() {
-  const [y, m] = $('month').value.split('-').map(Number), ks = [];
+  const ym = $('month').value, ks = [];
   for (let k = 1; k <= 3; k++) {
-    const key = new Date(Date.UTC(y, m - 1 - k, 1)).toISOString().slice(0, 7);
-    if (all.some(r => r.occurred_on.slice(0, 7) === key)) ks.push(key);
+    const key = shiftYM(ym, -k);
+    if (all.some(r => periodOf(r.occurred_on) === key)) ks.push(key);
   }
   return ks;
 }
 function avgOf(c, ks, f = () => true) {
-  return ks.length ? Math.round(sum(all, r => r.type === 'expense' && r.category === c && f(r) && ks.includes(r.occurred_on.slice(0, 7))) / ks.length) : 0;
+  return ks.length ? Math.round(sum(all, r => r.type === 'expense' && r.category === c && f(r) && ks.includes(periodOf(r.occurred_on))) / ks.length) : 0;
 }
 function renderBudget() {
   let warn = '', totAvg = 0, totLim = 0, totSp = 0;
@@ -278,8 +302,8 @@ function renderBudget() {
   const tp = totLim ? Math.round(totSp / totLim * 100) : 0;
   $('budList').innerHTML = `<div class="tw"><table class="tbl budt"><thead><tr><th>Kategori</th><th class="r">Terpakai</th><th class="r">Batas</th><th>Progres</th></tr></thead><tbody>${body}
     <tr class="tot"><td>Total</td><td class="r">${rp(totSp)}</td><td class="r">${rp(totLim)}</td><td>${totLim ? tp + '%' : '-'}</td></tr></tbody></table></div>`
-    + (n ? `<small>Total rata-rata pengeluaran per bulan: <b>${rp(totAvg)}</b> (dari ${n} bulan sebelumnya yang ada transaksinya).</small>`
-         : '<small>Belum ada transaksi di 3 bulan sebelumnya, batas otomatis belum tersedia.</small>');
+    + (n ? `<small>Total rata-rata pengeluaran per periode: <b>${rp(totAvg)}</b> (dari ${n} periode sebelumnya yang ada transaksinya).</small>`
+         : '<small>Belum ada transaksi di 3 periode sebelumnya, batas otomatis belum tersedia.</small>');
   $('warn').innerHTML = warn;
 }
 $('budList').onchange = async e => {
@@ -339,7 +363,7 @@ function invRow(i) {
 }
 
 function renderInv() {
-  $('usdIn').value = usd;
+  $('usdIn').value = Number(usd).toLocaleString('id-ID', { maximumFractionDigits: 8 });
   let cost = 0, val = 0; const by = {};
   invs.forEach(i => { const c = calc(i); cost += c.cost; val += c.val; by[i.asset_type] = (by[i.asset_type] || 0) + c.val; });
   const pl = val - cost;
@@ -544,6 +568,7 @@ function setIcon(i) { gicon = i; document.querySelectorAll('#gicons button').for
 setIcon(gicon);
 ['amount', 'gtarget', 'gsaved'].forEach(id => $(id).addEventListener('input', () => fmtLive($(id))));
 $('budList').addEventListener('input', e => { if (e.target.dataset.cat) fmtLive(e.target); });
+['iqty', 'iavg', 'ilast', 'usdIn', 'itax'].forEach(id => $(id).addEventListener('input', e => fmtDec($(id), e)));
 const presetClick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.p) $('gname').value = b.dataset.p; else $('gname').focus();
